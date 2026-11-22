@@ -11,6 +11,8 @@
 #define RELAY_COUNT 2
 #define INPUT_COUNT 2
 
+extern Device device;
+
 extern const uint8_t relayGpios[RELAY_COUNT];
 extern const uint8_t inputGpios[INPUT_COUNT];
 

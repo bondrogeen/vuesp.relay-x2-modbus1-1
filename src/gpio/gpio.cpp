@@ -1,5 +1,7 @@
 #include "./gpio.h"
 
+#include <string.h>
+
 #include "../config/ConfigStore.h"
 
 // ESP32_Relay_X2_Modbus_V1.1: фиксированные линии платы.
@@ -24,6 +26,8 @@ Port ports[10] = {
 OneWire* ds = nullptr;
 Fade fade;
 Dallas ht1 = {KEY_DALLAS};
+DallasSensor dallasSensors[8];
+uint8_t dallasCount = 0;
 
 int ports_len = sizeof(ports) / sizeof(ports[0]);
 
@@ -254,9 +258,30 @@ float getTemperature(uint8_t* address1) {
 
 void findDallas() {
   if (!ds) return;
-  while (ds->search(ht1.address) == 1) {
+
+  ds->reset_search();
+  uint8_t found = 0;
+  while (found < 8 && ds->search(ht1.address) == 1) {
     ht1.temp = getTemperature(ht1.address);
     wsSendAll((uint8_t*)&ht1, sizeof(ht1));
+
+    memcpy(dallasSensors[found].address, ht1.address, sizeof(ht1.address));
+    dallasSensors[found].temp = ht1.temp;
+    dallasSensors[found].valid = 1;
+    found++;
+  }
+
+  for (uint8_t i = found; i < dallasCount; i++) dallasSensors[i].valid = 0;
+  dallasCount = found;
+
+  for (uint8_t i = 0; i < found; i++) {
+    for (uint8_t j = i + 1; j < found; j++) {
+      if (memcmp(dallasSensors[i].address, dallasSensors[j].address, 8) > 0) {
+        const DallasSensor swap = dallasSensors[i];
+        dallasSensors[i] = dallasSensors[j];
+        dallasSensors[j] = swap;
+      }
+    }
   }
 }
 

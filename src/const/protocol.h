@@ -255,6 +255,7 @@ struct ModbusVar {
   char unit[8];
   uint8_t decimals;
   uint8_t point;
+  char source[32];
 };
 
 struct ModbusProfile {
@@ -305,11 +306,11 @@ struct Modbus {
   uint8_t varCount;
   uint8_t reserved[3];
   uint32_t updated;
-  uint8_t writePoint;
-  uint8_t writeFlags;
-  uint8_t writeReserved[2];
-  double writeValue;
-  char writeText[16];
+  uint8_t point;
+  uint8_t ok;
+  uint8_t pad[2];
+  double value;
+  char text[16];
   ModbusVarValue vars[32];
 };
 #pragma pack(pop)

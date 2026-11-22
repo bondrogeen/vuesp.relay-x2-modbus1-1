@@ -197,6 +197,7 @@ export const STRUCTS = {
     { name: 'unit', type: 'char', dimensions: [8] },
     { name: 'decimals', type: 'uint8_t' },
     { name: 'point', type: 'uint8_t' },
+    { name: 'source', type: 'char', dimensions: [32] },
   ],
   ModbusProfile: [
     { name: 'key', type: 'uint8_t' },
@@ -244,11 +245,11 @@ export const STRUCTS = {
     { name: 'varCount', type: 'uint8_t' },
     { name: 'reserved', type: 'uint8_t', dimensions: [3] },
     { name: 'updated', type: 'uint32_t' },
-    { name: 'writePoint', type: 'uint8_t' },
-    { name: 'writeFlags', type: 'uint8_t' },
-    { name: 'writeReserved', type: 'uint8_t', dimensions: [2] },
-    { name: 'writeValue', type: 'double' },
-    { name: 'writeText', type: 'char', dimensions: [16] },
+    { name: 'point', type: 'uint8_t' },
+    { name: 'ok', type: 'uint8_t' },
+    { name: 'pad', type: 'uint8_t', dimensions: [2] },
+    { name: 'value', type: 'double' },
+    { name: 'text', type: 'char', dimensions: [16] },
     { name: 'vars', type: 'ModbusVarValue', dimensions: [32] },
   ],
 } as const;
@@ -450,6 +451,7 @@ export interface IModbusVar {
   unit: string;
   decimals: number;
   point: number;
+  source: string;
 }
 
 export interface IModbusProfile {
@@ -500,11 +502,11 @@ export interface IModbus {
   varCount: number;
   reserved: number[];
   updated: number;
-  writePoint: number;
-  writeFlags: number;
-  writeReserved: number[];
-  writeValue: number;
-  writeText: string;
+  point: number;
+  ok: number;
+  pad: number[];
+  value: number;
+  text: string;
   vars: IModbusVarValue[];
 }
 

@@ -4,6 +4,7 @@
 
 #include "./modbus_master.h"
 #include "./modbus_raw.h"
+#include "./modbus_source.h"
 
 #include "../config/ConfigStore.h"
 #include "../device/device.h"
@@ -14,7 +15,7 @@
 
 #define MODBUS_FRAME_GAP_MS 5
 #define MODBUS_MAX_FRAME 256
-#define MODBUS_REG_COUNT 14
+#define MODBUS_REG_COUNT (MODBUS_SLAVE_ADDR_START + MODBUS_SLAVE_REG_COUNT)
 #define MODBUS_PAD_COUNT 6
 #define MODBUS_COIL_COUNT (RELAY_COUNT + MODBUS_PAD_COUNT)
 #define MODBUS_DISCRETE_COUNT (INPUT_COUNT + MODBUS_PAD_COUNT)
@@ -34,6 +35,7 @@ static uint16_t rxLen = 0;
 static uint32_t lastByte = 0;
 static uint32_t lastStatus = 0;
 static bool uartStarted = false;
+static bool statusDirty = false;
 
 uint16_t modbusCrc16(const uint8_t* data, size_t len) {
   uint16_t crc = 0xFFFF;
@@ -57,6 +59,8 @@ void modbusAppendCrc(uint8_t* frame, size_t len) {
   frame[len] = (uint8_t)(crc & 0xFF);
   frame[len + 1] = (uint8_t)(crc >> 8);
 }
+
+void modbusRequestSend() { statusDirty = true; }
 
 static uint16_t baudIndex() {
   if (modbus.baud == 4800) return 0;
@@ -128,8 +132,19 @@ static bool writeCoil(uint16_t index, bool on) {
   return false;
 }
 
+static const ModbusPoint* findSlavePoint(uint16_t address) {
+  for (uint8_t i = 0; i < modbusProfile.pointCount; i++) {
+    const ModbusPoint& point = modbusProfile.points[i];
+    if (point.device != MODBUS_DEVICE_SLAVE) continue;
+    const uint8_t width = modbusPointRegisters(point);
+    if (address >= point.address && address < (uint32_t)point.address + width) return &point;
+  }
+  return nullptr;
+}
+
 static bool readRegister(uint16_t index, uint16_t& value) {
-  switch (index) {
+  if (index < MODBUS_SLAVE_ADDR_START) {
+    switch (index) {
     case 0: {
       uint16_t mask = 0;
       for (uint8_t i = 0; i < RELAY_COUNT; i++) {
@@ -193,8 +208,50 @@ static bool readRegister(uint16_t index, uint16_t& value) {
     case 13:
       value = (uint16_t)(modbus.errors & 0xFFFF);
       return true;
-    default:
-      return false;
+      default:
+        value = 0;
+        return true;
+    }
+  }
+
+  const ModbusPoint* point = findSlavePoint(index);
+  if (!point || point->var >= modbus.varCount) {
+    value = 0;
+    return true;
+  }
+
+  uint8_t encoded[MODBUS_ENCODE_MAX_REGS * 2] = {0};
+  const ModbusVarValue& live = modbus.vars[point->var];
+  modbusEncodeRegisters(*point, live.value, live.text, encoded);
+  const uint8_t offset = (uint8_t)(index - point->address);
+  value = (uint16_t)((encoded[offset * 2] << 8) | encoded[offset * 2 + 1]);
+  return true;
+}
+
+static bool writeHolding(uint16_t index, uint16_t value) {
+  if (index < MODBUS_SLAVE_ADDR_START) return false;
+
+  const ModbusPoint* point = findSlavePoint(index);
+  if (!point || !(point->flags & MODBUS_FLAG_WRITABLE)) return false;
+  if (modbusPointRegisters(*point) != 1) return false;
+  modbusSetVarValue(point->var, value, nullptr);
+  return true;
+}
+
+static void loopLocalSources(uint32_t now) {
+  static uint32_t lastLocal = 0;
+  if ((uint32_t)(now - lastLocal) < 1000) return;
+  lastLocal = now;
+
+  for (uint8_t i = 0; i < modbusProfile.varCount; i++) {
+    const ModbusVar& variable = modbusProfile.vars[i];
+    if (!variable.source[0]) continue;
+
+    double value = 0;
+    uint8_t quality = MODBUS_Q_DISABLED;
+    char text[16] = {0};
+    modbusReadVarSource(i, value, text, sizeof(text), quality);
+    modbusUpdateVarValue(i, value, text[0] ? text : nullptr, quality);
   }
 }
 
@@ -358,6 +415,81 @@ static void processWriteMultipleCoils(uint8_t address, uint8_t function, const u
   sendFrame(address, out, sizeof(out));
 }
 
+static void processWriteSingleRegister(uint8_t address, uint8_t function, const uint8_t* frame, size_t len) {
+  if (len != 8) {
+    sendException(address, function, MODBUS_EX_ILLEGAL_VALUE);
+    return;
+  }
+
+  const uint16_t index = (uint16_t)((frame[2] << 8) | frame[3]);
+  const uint16_t value = (uint16_t)((frame[4] << 8) | frame[5]);
+
+  if (index >= MODBUS_REG_COUNT || !writeHolding(index, value)) {
+    sendException(address, function, MODBUS_EX_ILLEGAL_ADDRESS);
+    return;
+  }
+
+  sendFrame(address, frame, len);
+}
+
+static void processWriteMultipleRegisters(uint8_t address, uint8_t function, const uint8_t* frame, size_t len) {
+  if (len < 11) {
+    sendException(address, function, MODBUS_EX_ILLEGAL_VALUE);
+    return;
+  }
+
+  const uint16_t start = (uint16_t)((frame[2] << 8) | frame[3]);
+  const uint16_t count = (uint16_t)((frame[4] << 8) | frame[5]);
+  const uint8_t bytes = frame[6];
+
+  if (count < 1 || count > 123) {
+    sendException(address, function, MODBUS_EX_ILLEGAL_VALUE);
+    return;
+  }
+  if (bytes != (uint8_t)(count * 2) || len != (size_t)9 + bytes) {
+    sendException(address, function, MODBUS_EX_ILLEGAL_VALUE);
+    return;
+  }
+  if ((uint32_t)start + count > MODBUS_REG_COUNT) {
+    sendException(address, function, MODBUS_EX_ILLEGAL_ADDRESS);
+    return;
+  }
+
+  // Validate the whole range before writing: never apply half of a slave value.
+  for (uint16_t i = 0; i < count; i++) {
+    const ModbusPoint* point = findSlavePoint((uint16_t)(start + i));
+    if (!point) continue;
+    const bool full = start == point->address && count == modbusPointRegisters(*point);
+    if (!full || !(point->flags & MODBUS_FLAG_WRITABLE)) {
+      sendException(address, function, MODBUS_EX_ILLEGAL_ADDRESS);
+      return;
+    }
+  }
+
+  const ModbusPoint* slavePoint = findSlavePoint(start);
+  if (slavePoint && start == slavePoint->address && count == modbusPointRegisters(*slavePoint)) {
+    char text[16] = {0};
+    const double value = modbusDecodeRegisters(*slavePoint, frame + 7, count, text, sizeof(text));
+    modbusSetVarValue(slavePoint->var, value, text[0] ? text : nullptr);
+    uint8_t out[8] = {address, function, frame[2], frame[3], frame[4], frame[5], 0, 0};
+    modbusAppendCrc(out, 6);
+    sendFrame(address, out, sizeof(out));
+    return;
+  }
+
+  for (uint16_t i = 0; i < count; i++) {
+    const uint16_t value = (uint16_t)((frame[7 + i * 2] << 8) | frame[8 + i * 2]);
+    if (!writeHolding((uint16_t)(start + i), value)) {
+      sendException(address, function, MODBUS_EX_ILLEGAL_ADDRESS);
+      return;
+    }
+  }
+
+  uint8_t out[8] = {address, function, frame[2], frame[3], frame[4], frame[5], 0, 0};
+  modbusAppendCrc(out, 6);
+  sendFrame(address, out, sizeof(out));
+}
+
 static void processFrame(const uint8_t* frame, size_t len) {
   if (len < 4 || len > MODBUS_MAX_FRAME) {
     modbus.errors++;
@@ -396,8 +528,14 @@ static void processFrame(const uint8_t* frame, size_t len) {
     case 0x05:
       processWriteSingleCoil(address, function, frame, len);
       return;
+    case 0x06:
+      processWriteSingleRegister(address, function, frame, len);
+      return;
     case 0x0F:
       processWriteMultipleCoils(address, function, frame, len);
+      return;
+    case 0x10:
+      processWriteMultipleRegisters(address, function, frame, len);
       return;
     default:
       sendException(address, function, MODBUS_EX_ILLEGAL_FUNCTION);
@@ -482,7 +620,7 @@ static void handleCommand() {
   } else if (modbus.command == CMD_WRITE) {
     if (modbus.role == MODBUS_ROLE_MASTER) {
       // 1 = queued, 0 = point missing or not writable. Visible in MODBUS.
-      modbus.writeFlags = masterQueueWrite(modbus.writePoint, modbus.writeValue, modbus.writeText) ? 1 : 0;
+      modbus.ok = masterQueueWrite(modbus.point, modbus.value, modbus.text) ? 1 : 0;
     }
   }
 
@@ -519,6 +657,7 @@ void setupModbus() {
   setupRaw();
   registerMasterFunctions();
   applyConfig();
+  resetMaster();
 }
 
 void onWsEventModbus(void* arg, uint8_t* data, size_t len, uint32_t clientId, uint8_t task) {
@@ -542,10 +681,9 @@ void onWsEventModbus(void* arg, uint8_t* data, size_t len, uint32_t clientId, ui
     modbus.stopBits = incoming.stopBits;
     modbus.command = incoming.command;
   } else if (incoming.command == CMD_WRITE) {
-    modbus.writePoint = incoming.writePoint;
-    modbus.writeFlags = incoming.writeFlags;
-    modbus.writeValue = incoming.writeValue;
-    memcpy(modbus.writeText, incoming.writeText, sizeof(modbus.writeText));
+    modbus.point = incoming.point;
+    modbus.value = incoming.value;
+    memcpy(modbus.text, incoming.text, sizeof(modbus.text));
     modbus.command = CMD_WRITE;
   }
 
@@ -566,7 +704,7 @@ static void handleProfileCommand() {
     if (validateModbusProfile(incomingProfile)) {
       modbusProfile = incomingProfile;
       modbus.varCount = modbusProfile.varCount;
-      if (modbus.role == MODBUS_ROLE_MASTER) resetMaster();
+      resetMaster();
       if (incomingProfile.command == CMD_SAVE) saveModbusProfile(modbusProfile);
     }
   }
@@ -589,6 +727,7 @@ void onWsEventModbusProfile(void* arg, uint8_t* data, size_t len, uint32_t clien
 void loopModbus(uint32_t now) {
   handleProfileCommand();
   handleCommand();
+  loopLocalSources(now);
   loopRaw(now);
 
   if (modbus.role == MODBUS_ROLE_SLAVE && uartStarted) {
@@ -614,8 +753,9 @@ void loopModbus(uint32_t now) {
     loopMaster(now);
   }
 
-  if (wsClientCount() > 0 && (uint32_t)(now - lastStatus) >= 1000) {
+  if (wsClientCount() > 0 && (statusDirty || (uint32_t)(now - lastStatus) >= 5000)) {
     lastStatus = now;
+    statusDirty = false;
     sendModbus();
   }
 }

@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "./modbus.h"
+#include "./modbus_source.h"
 #include "./profile.h"
 
 #include "../runner/runner.h"
@@ -12,8 +13,6 @@
 #define MASTER_IDLE 0
 #define MASTER_WAIT 1
 #define MASTER_WRITE_WAIT 2
-
-#define MASTER_MAX_REGISTERS 16
 
 static uint32_t lastPoll[MODBUS_POINTS_MAX];
 static uint8_t pointQuality[MODBUS_POINTS_MAX];
@@ -36,22 +35,17 @@ static ModbusDevice* deviceOf(const ModbusPoint& point) {
   return &modbusProfile.devices[point.device];
 }
 
-static uint8_t pointRegisters(const ModbusPoint& point) {
-  switch (point.type) {
-    case MODBUS_TYPE_U32:
-    case MODBUS_TYPE_S32:
-    case MODBUS_TYPE_FLOAT32:
-      return 2;
-    case MODBUS_TYPE_U64:
-    case MODBUS_TYPE_S64:
-    case MODBUS_TYPE_FLOAT64:
-      return 4;
-    case MODBUS_TYPE_STRING:
-      if (point.registers == 0) return 1;
-      return point.registers > MASTER_MAX_REGISTERS ? MASTER_MAX_REGISTERS : point.registers;
-    default:
-      return 1;
-  }
+uint8_t modbusPointRegisters(const ModbusPoint& point) {
+  uint8_t minimum = 1;
+  if (point.type == MODBUS_TYPE_U32 || point.type == MODBUS_TYPE_S32 || point.type == MODBUS_TYPE_FLOAT32) minimum = 2;
+  if (point.type == MODBUS_TYPE_U64 || point.type == MODBUS_TYPE_S64 || point.type == MODBUS_TYPE_FLOAT64) minimum = 4;
+
+  // The editor can override the count for the test frame; the profile must use
+  // the same count, otherwise "Test" and polling would read different data.
+  uint8_t count = point.registers ? point.registers : minimum;
+  if (count < minimum) count = minimum;
+  if (count > MODBUS_ENCODE_MAX_REGS) count = MODBUS_ENCODE_MAX_REGS;
+  return count;
 }
 
 static void setQuality(uint8_t index, uint8_t value) {
@@ -59,14 +53,13 @@ static void setQuality(uint8_t index, uint8_t value) {
   pointQuality[index] = value;
 }
 
-static void setVariable(uint8_t index, double value, const char* text, uint8_t quality) {
-  const ModbusPoint& point = modbusProfile.points[index];
-  if (point.var >= modbus.varCount) return;
+void modbusUpdateVarValue(uint8_t varIndex, double value, const char* text, uint8_t quality) {
+  if (varIndex >= modbus.varCount) return;
 
-  ModbusVarValue& target = modbus.vars[point.var];
+  ModbusVarValue& target = modbus.vars[varIndex];
   const char* next = text ? text : "";
   const bool changed = target.quality != quality || target.value != value || strcmp(target.text, next) != 0;
-  target.var = point.var;
+  target.var = varIndex;
   target.quality = quality;
   target.value = value;
   target.text[0] = '\0';
@@ -75,7 +68,33 @@ static void setVariable(uint8_t index, double value, const char* text, uint8_t q
     target.text[sizeof(target.text) - 1] = '\0';
   }
   modbus.updated = millis() / 1000;
-  if (quality == MODBUS_Q_OK && changed) scriptRunner.emitEvent("modbus");
+  if (changed) {
+    if (quality == MODBUS_Q_OK) scriptRunner.emitEvent("modbus");
+    modbusRequestSend();
+  }
+}
+
+static void setVariable(uint8_t index, double value, const char* text, uint8_t quality) {
+  const ModbusPoint& point = modbusProfile.points[index];
+  if (point.var >= modbus.varCount) return;
+  modbusUpdateVarValue(point.var, value, text, quality);
+}
+
+bool modbusSetVarValue(uint8_t varIndex, double value, const char* text) {
+  if (varIndex >= modbus.varCount) return false;
+
+  const ModbusVar& def = modbusProfile.vars[varIndex];
+  if (def.point < modbusProfile.pointCount) {
+    const ModbusPoint& point = modbusProfile.points[def.point];
+    if (point.device < modbusProfile.deviceCount) {
+      if (modbus.role == MODBUS_ROLE_MASTER) masterQueueWrite(def.point, value, text);
+    }
+  } else if (def.source[0]) {
+    if (modbusVarSourceWritable(varIndex)) modbusWriteVarSource(varIndex, value);
+  }
+
+  modbusUpdateVarValue(varIndex, value, text, MODBUS_Q_OK);
+  return true;
 }
 
 static uint16_t readRegisterBytes(const uint8_t* data, bool byteLittle) {
@@ -90,14 +109,14 @@ static void writeRegisterBytes(uint8_t* data, uint16_t value, bool byteLittle) {
   data[1] = (uint8_t)(value & 0xFF);
 }
 
-static void encodeRegisters(const ModbusPoint& point, double value, const char* text, uint8_t* out) {
-  const uint8_t count = pointRegisters(point);
+void modbusEncodeRegisters(const ModbusPoint& point, double value, const char* text, uint8_t* out) {
+  const uint8_t count = modbusPointRegisters(point);
   const bool byteLittle = (point.flags & MODBUS_FLAG_BYTE_LITTLE) != 0;
   const bool wordLittle = (point.flags & MODBUS_FLAG_WORD_LITTLE) != 0;
   const double scale = point.scale != 0 ? point.scale : 1;
   const double raw = (value - point.offset) / scale;
 
-  uint16_t regs[MASTER_MAX_REGISTERS] = {0};
+  uint16_t regs[MODBUS_ENCODE_MAX_REGS] = {0};
 
   switch (point.type) {
     case MODBUS_TYPE_FLOAT32: {
@@ -171,12 +190,12 @@ static void encodeRegisters(const ModbusPoint& point, double value, const char* 
   }
 }
 
-static double decodeRegisters(const ModbusPoint& point, const uint8_t* data, uint8_t count, char* text, size_t textSize) {
+double modbusDecodeRegisters(const ModbusPoint& point, const uint8_t* data, uint8_t count, char* text, size_t textSize) {
   const bool byteLittle = (point.flags & MODBUS_FLAG_BYTE_LITTLE) != 0;
   const bool wordLittle = (point.flags & MODBUS_FLAG_WORD_LITTLE) != 0;
-  uint16_t regs[MASTER_MAX_REGISTERS] = {0};
+  uint16_t regs[MODBUS_ENCODE_MAX_REGS] = {0};
 
-  for (uint8_t i = 0; i < count && i < MASTER_MAX_REGISTERS; i++) {
+  for (uint8_t i = 0; i < count && i < MODBUS_ENCODE_MAX_REGS; i++) {
     regs[i] = readRegisterBytes(data + i * 2, byteLittle);
   }
 
@@ -260,7 +279,7 @@ static bool buildRead(const ModbusPoint& point, uint8_t* out) {
   const ModbusDevice* device = deviceOf(point);
   if (!device) return false;
 
-  const uint8_t count = pointRegisters(point);
+  const uint8_t count = modbusPointRegisters(point);
   out[0] = device->address;
   out[1] = point.fc;
   out[2] = (uint8_t)(point.address >> 8);
@@ -293,10 +312,10 @@ static bool buildWrite(const ModbusPoint& point, uint8_t* out) {
 
   if (point.fc != 3) return false;
 
-  const uint8_t count = pointRegisters(point);
+  const uint8_t count = modbusPointRegisters(point);
   if (count == 1) {
     uint8_t data[2] = {0, 0};
-    encodeRegisters(point, pendingValue, pendingText, data);
+    modbusEncodeRegisters(point, pendingValue, pendingText, data);
     out[0] = device->address;
     out[1] = 0x06;
     out[2] = (uint8_t)(point.address >> 8);
@@ -316,7 +335,7 @@ static bool buildWrite(const ModbusPoint& point, uint8_t* out) {
   out[4] = 0;
   out[5] = count;
   out[6] = (uint8_t)(count * 2);
-  encodeRegisters(point, pendingValue, pendingText, out + 7);
+  modbusEncodeRegisters(point, pendingValue, pendingText, out + 7);
   modbusAppendCrc(out, (size_t)7 + count * 2);
   requestLen = (uint8_t)(9 + count * 2);
   expected = 8;
@@ -366,7 +385,7 @@ static void failActive(uint8_t error) {
 
 static void processRead() {
   const ModbusPoint& point = modbusProfile.points[activePoint];
-  const uint8_t count = pointRegisters(point);
+  const uint8_t count = modbusPointRegisters(point);
 
   if (point.fc == 1 || point.fc == 2) {
     const uint8_t bits = rx[3];
@@ -382,7 +401,7 @@ static void processRead() {
   }
 
   char text[sizeof(((ModbusVarValue*)nullptr)->text)] = {0};
-  const double value = decodeRegisters(point, rx + 3, count, text, sizeof(text));
+  const double value = modbusDecodeRegisters(point, rx + 3, count, text, sizeof(text));
   setVariable(activePoint, value, point.type == MODBUS_TYPE_STRING ? text : nullptr, MODBUS_Q_OK);
   finishPoint(MODBUS_Q_OK, MODBUS_ERR_NONE);
 }
@@ -474,6 +493,7 @@ void resetMaster() {
   pendingText[0] = '\0';
   rxLen = 0;
   modbus.varCount = modbusProfile.varCount;
+  modbusSourceRebuild();
 
   for (uint8_t i = 0; i < modbus.varCount; i++) {
     modbus.vars[i].var = i;
@@ -578,42 +598,31 @@ static double paramNumber(const Value& value) {
   }
 }
 
-static bool varGetHandler(uint8_t count, const Value* params, Value& result, void*) {
-  if (count < 1 || params[0].type != VAL_STRING) return false;
+static bool varHandler(uint8_t count, const Value* params, Value& result, void*) {
+  if (count < 1 || count > 2 || params[0].type != VAL_STRING) return false;
+
   const int index = findVar(params[0].stringVal.data, params[0].stringVal.len);
   if (index < 0) return false;
 
   const ModbusVar& var = modbusProfile.vars[index];
-  const ModbusVarValue& value = modbus.vars[index];
-  if (var.type == MODBUS_TYPE_STRING) {
-    result.type = VAL_STRING;
-    result.stringVal.data = value.text;
-    result.stringVal.len = (uint8_t)strlen(value.text);
-  } else {
-    result.type = VAL_FLOAT;
-    result.floatVal = (float)value.value;
+
+  if (count == 1) {
+    const ModbusVarValue& value = modbus.vars[index];
+    if (var.type == MODBUS_TYPE_STRING) {
+      result.type = VAL_STRING;
+      result.stringVal.data = value.text;
+      result.stringVal.len = (uint8_t)strlen(value.text);
+    } else {
+      result.type = VAL_FLOAT;
+      result.floatVal = (float)value.value;
+    }
+    return true;
   }
-  return true;
-}
 
-static bool varSetHandler(uint8_t count, const Value* params, Value& result, void*) {
-  if (count < 2 || params[0].type != VAL_STRING) return false;
-  const int index = findVar(params[0].stringVal.data, params[0].stringVal.len);
-  if (index < 0) return false;
-
-  const ModbusVar& var = modbusProfile.vars[index];
   if (var.type == MODBUS_TYPE_STRING && params[1].type == VAL_STRING) {
-    ModbusVarValue& value = modbus.vars[index];
-    value.quality = MODBUS_Q_OK;
-    value.text[0] = '\0';
-    strncpy(value.text, params[1].stringVal.data, sizeof(value.text) - 1);
-    value.text[sizeof(value.text) - 1] = '\0';
-    if (var.point < modbusProfile.pointCount) masterQueueWrite(var.point, 0, value.text);
+    modbusSetVarValue((uint8_t)index, 0, params[1].stringVal.data);
   } else {
-    const double value = paramNumber(params[1]);
-    modbus.vars[index].value = value;
-    modbus.vars[index].quality = MODBUS_Q_OK;
-    if (var.point < modbusProfile.pointCount) masterQueueWrite(var.point, value, nullptr);
+    modbusSetVarValue((uint8_t)index, paramNumber(params[1]), nullptr);
   }
 
   result.type = VAL_INT;
@@ -621,26 +630,61 @@ static bool varSetHandler(uint8_t count, const Value* params, Value& result, voi
   return true;
 }
 
-static bool modbusValueHandler(uint8_t count, const Value* params, Value& result, void*) {
-  if (count < 2 || params[0].type != VAL_STRING || params[1].type != VAL_STRING) return false;
-  const int device = findDevice(params[0].stringVal.data, params[0].stringVal.len);
-  if (device < 0) return false;
-  const int point = findPoint((uint8_t)device, params[1].stringVal.data, params[1].stringVal.len);
-  if (point < 0) return false;
+static bool paramAddress(const Value& value, uint16_t& address) {
+  if (value.type != VAL_INT && value.type != VAL_UINT && value.type != VAL_FLOAT) return false;
 
-  const ModbusPoint& p = modbusProfile.points[point];
-  if (p.var >= modbus.varCount) return false;
-  result.type = VAL_FLOAT;
-  result.floatVal = (float)modbus.vars[p.var].value;
+  const double number = paramNumber(value);
+  if (number < 0 || number > 65535) return false;
+
+  const uint16_t candidate = (uint16_t)number;
+  if ((double)candidate != number) return false;
+
+  address = candidate;
   return true;
 }
 
-static bool modbusWriteHandler(uint8_t count, const Value* params, Value& result, void*) {
-  if (count < 3 || params[0].type != VAL_STRING || params[1].type != VAL_STRING) return false;
-  const int device = findDevice(params[0].stringVal.data, params[0].stringVal.len);
+static int findDeviceParam(const Value& param) {
+  if (param.type == VAL_STRING) return findDevice(param.stringVal.data, param.stringVal.len);
+
+  uint16_t address = 0;
+  if (!paramAddress(param, address)) return -1;
+  for (uint8_t i = 0; i < modbusProfile.deviceCount; i++) {
+    if (modbusProfile.devices[i].address == address) return i;
+  }
+  return -1;
+}
+
+static int findPointParam(uint8_t device, const Value& param, bool writable) {
+  if (param.type == VAL_STRING) return findPoint(device, param.stringVal.data, param.stringVal.len);
+
+  uint16_t address = 0;
+  if (!paramAddress(param, address)) return -1;
+
+  int fallback = -1;
+  for (uint8_t i = 0; i < modbusProfile.pointCount; i++) {
+    const ModbusPoint& point = modbusProfile.points[i];
+    if (point.device != device || point.address != address) continue;
+    if (!writable || (point.flags & MODBUS_FLAG_WRITABLE)) return i;
+    if (fallback < 0) fallback = i;
+  }
+  return fallback;
+}
+
+static bool modbusHandler(uint8_t count, const Value* params, Value& result, void*) {
+  if (count < 2 || count > 3) return false;
+
+  const int device = findDeviceParam(params[0]);
   if (device < 0) return false;
-  const int point = findPoint((uint8_t)device, params[1].stringVal.data, params[1].stringVal.len);
+  const int point = findPointParam((uint8_t)device, params[1], count == 3);
   if (point < 0) return false;
+
+  if (count == 2) {
+    const ModbusPoint& p = modbusProfile.points[point];
+    if (p.var >= modbus.varCount) return false;
+    result.type = VAL_FLOAT;
+    result.floatVal = (float)modbus.vars[p.var].value;
+    return true;
+  }
 
   const char* text = params[2].type == VAL_STRING ? params[2].stringVal.data : nullptr;
   const bool ok = masterQueueWrite((uint8_t)point, paramNumber(params[2]), text);
@@ -650,8 +694,6 @@ static bool modbusWriteHandler(uint8_t count, const Value* params, Value& result
 }
 
 void registerMasterFunctions() {
-  scriptRunner.registerFunction("varGet", varGetHandler);
-  scriptRunner.registerFunction("varSet", varSetHandler);
-  scriptRunner.registerFunction("modbusValue", modbusValueHandler);
-  scriptRunner.registerFunction("modbusWrite", modbusWriteHandler);
+  scriptRunner.registerFunction("var", varHandler);
+  scriptRunner.registerFunction("modbus", modbusHandler);
 }

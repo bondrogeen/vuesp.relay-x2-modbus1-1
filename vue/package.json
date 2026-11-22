@@ -1,6 +1,6 @@
 {
   "name": "vuesp.relay-x2-modbus1-1",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "ESP32 relay board with two relays, two opto-isolated inputs and RS485 Modbus RTU.",
   "homepage": "https://vuesp.ru",
   "license": "MIT",
@@ -55,7 +55,7 @@
     "tailwindcss": "4.1.13",
     "vue": "3.5.45",
     "vue-router": "4.5.1",
-    "vuesp-components": "5.0.1",
+    "vuesp-components": "5.2.1",
     "vuesp-struct": "^2.0.1"
   },
   "devDependencies": {

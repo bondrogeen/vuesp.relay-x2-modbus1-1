@@ -5,7 +5,7 @@
 
       <v-select :items="listMenu" @change="onMenu">
         <template #activator="{ on }">
-          <v-button type="icon" @click="on.click">
+          <v-button type="icon" :title="$t('menu.dashboard')" :aria-label="$t('menu.dashboard')" @click="on.click">
             <VIcon name="more" :size="18" class="rotate-90" />
           </v-button>
         </template>
@@ -25,7 +25,7 @@
     </VDragDrop>
 
     <v-dialog v-if="dialogItem" size="md" :title="item?.id ? 'Edit' : $t('add')" @close="dialogItem = false">
-      <ItemEdit class="min-h-[330px]" :items="dashboard" :item="item" :object="main" :listDashboard="listDashboard" :listIcons="listIcons" @button="onButton">
+      <ItemEdit class="min-h-[330px]" :items="dashboard" :item="item" :object="dashboardObject" :listDashboard="listDashboard" :listIcons="listIcons" @button="onButton">
         <template #icon="{ icon }">
           <div class="size-full">
             <VIcons :name="icon" />
@@ -50,7 +50,7 @@
 import type { IListItem, IDashboardItem, TMessage } from '@/types';
 import type { Ref } from 'vue';
 
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { setStateItem, getStateItem, dashboardCards } from 'vuesp-components/dashboard';
 import { randomString } from 'vuesp-components/helpers';
 import { useFetch } from '@vueuse/core';
@@ -79,10 +79,20 @@ const { dashboard, main, onSend } = useConnection((send) => {
   // Dashboard bindings use vars.<id>.value, so the variable names arrive
   // with the Modbus profile and the live values with the MODBUS frame.
   send(KEY.MODBUSPROFILE, { command: CMD.GET });
+  send(KEY.MODBUS, { command: CMD.GET });
 });
 
 const dialogItem = ref(false);
 const item: Ref<IDashboardItem | null> = ref(null);
+
+const dashboardObject = computed(() => ({
+  ports: main.value.ports,
+  device: main.value.device,
+  dallas: main.value.dallas,
+  vars: main.value.vars,
+  info: main.value.info,
+  modbus: main.value.modbus,
+}));
 
 const getComponent = ({ type = 'info' }) => {
   if (type === 'date') return CardDate;

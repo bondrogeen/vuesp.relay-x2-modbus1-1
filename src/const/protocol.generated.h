@@ -158,7 +158,7 @@ static_assert(offsetof(ModbusPoint, scale) == 40, "ModbusPoint.scale: смеще
 static_assert(offsetof(ModbusPoint, offset) == 44, "ModbusPoint.offset: смещение не совпадает");
 static_assert(offsetof(ModbusPoint, unit) == 48, "ModbusPoint.unit: смещение не совпадает");
 static_assert(offsetof(ModbusPoint, var) == 56, "ModbusPoint.var: смещение не совпадает");
-static_assert(sizeof(ModbusVar) == 48, "ModbusVar: размер не совпадает с protocol.h");
+static_assert(sizeof(ModbusVar) == 80, "ModbusVar: размер не совпадает с protocol.h");
 static_assert(offsetof(ModbusVar, id) == 0, "ModbusVar.id: смещение не совпадает");
 static_assert(offsetof(ModbusVar, name) == 16, "ModbusVar.name: смещение не совпадает");
 static_assert(offsetof(ModbusVar, type) == 36, "ModbusVar.type: смещение не совпадает");
@@ -166,7 +166,8 @@ static_assert(offsetof(ModbusVar, flags) == 37, "ModbusVar.flags: смещени
 static_assert(offsetof(ModbusVar, unit) == 38, "ModbusVar.unit: смещение не совпадает");
 static_assert(offsetof(ModbusVar, decimals) == 46, "ModbusVar.decimals: смещение не совпадает");
 static_assert(offsetof(ModbusVar, point) == 47, "ModbusVar.point: смещение не совпадает");
-static_assert(sizeof(ModbusProfile) == 5504, "ModbusProfile: размер не совпадает с protocol.h");
+static_assert(offsetof(ModbusVar, source) == 48, "ModbusVar.source: смещение не совпадает");
+static_assert(sizeof(ModbusProfile) == 6528, "ModbusProfile: размер не совпадает с protocol.h");
 static_assert(offsetof(ModbusProfile, key) == 0, "ModbusProfile.key: смещение не совпадает");
 static_assert(offsetof(ModbusProfile, command) == 1, "ModbusProfile.command: смещение не совпадает");
 static_assert(offsetof(ModbusProfile, version) == 2, "ModbusProfile.version: смещение не совпадает");
@@ -210,9 +211,9 @@ static_assert(offsetof(Modbus, errors) == 19, "Modbus.errors: смещение �
 static_assert(offsetof(Modbus, varCount) == 23, "Modbus.varCount: смещение не совпадает");
 static_assert(offsetof(Modbus, reserved) == 24, "Modbus.reserved: смещение не совпадает");
 static_assert(offsetof(Modbus, updated) == 27, "Modbus.updated: смещение не совпадает");
-static_assert(offsetof(Modbus, writePoint) == 31, "Modbus.writePoint: смещение не совпадает");
-static_assert(offsetof(Modbus, writeFlags) == 32, "Modbus.writeFlags: смещение не совпадает");
-static_assert(offsetof(Modbus, writeReserved) == 33, "Modbus.writeReserved: смещение не совпадает");
-static_assert(offsetof(Modbus, writeValue) == 35, "Modbus.writeValue: смещение не совпадает");
-static_assert(offsetof(Modbus, writeText) == 43, "Modbus.writeText: смещение не совпадает");
+static_assert(offsetof(Modbus, point) == 31, "Modbus.point: смещение не совпадает");
+static_assert(offsetof(Modbus, ok) == 32, "Modbus.ok: смещение не совпадает");
+static_assert(offsetof(Modbus, pad) == 33, "Modbus.pad: смещение не совпадает");
+static_assert(offsetof(Modbus, value) == 35, "Modbus.value: смещение не совпадает");
+static_assert(offsetof(Modbus, text) == 43, "Modbus.text: смещение не совпадает");
 static_assert(offsetof(Modbus, vars) == 59, "Modbus.vars: смещение не совпадает");
