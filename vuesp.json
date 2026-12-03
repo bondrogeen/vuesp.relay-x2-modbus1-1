@@ -33,5 +33,10 @@
     "docs": "https://github.com/bondrogeen/vuesp.relay-x2-modbus1-1/blob/master/DOCS.md"
   },
   "license": "MIT",
-  "ownerVerify": "vuesp-verify-1d057912c9c5f871c9abb92f8fa55fa8"
+  "ownerVerify": "vuesp-verify-1d057912c9c5f871c9abb92f8fa55fa8",
+  "template": {
+    "source": "github:bondrogeen/vuesp",
+    "ref": "master",
+    "commit": "7135d48965266cf7dcb552d6ad5608639951e34e"
+  }
 }
