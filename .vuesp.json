@@ -1,7 +1,7 @@
 {
   "$schema": "https://vuesp.ru/schema/vuesp-project.json",
   "name": "vuesp.relay-x2-modbus1-1",
-  "summary": "ESP32 Relay X2 Modbus V1.1: 2 relays, 2 opto-isolated inputs and RS485 Modbus RTU slave/master.",
+  "summary": "LC Technology ESP32_Relay_X2_Modbus_V1.1: 2 relays, 2 opto-isolated inputs and RS485 Modbus RTU slave/master.",
   "description": "## vuesp.relay-x2-modbus1-1\n\nESP32 firmware for the LC Technology ESP32_Relay_X2_Modbus_V1.1 board: two relays, two opto-isolated inputs and RS485. Modbus RTU works in both roles — slave with a universal register bank and master with an external device profile.",
   "platforms": [
     "ESP32"

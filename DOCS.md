@@ -1,8 +1,20 @@
 # ESP32_Relay_X2_Modbus_V1.1 — 2 реле, 2 входа, RS485
 
-![Плата ESP32_Relay_X2_Modbus_V1.1](github/images/relay-x2-modbus/board.svg)
+![Плата ESP32_Relay_X2_Modbus_V1.1](github/images/relay-x2-modbus/front.png)
 
 **Коротко:** `vuesp.relay-x2-modbus1-1` — прошивка Vuesp **6.0.0** для платы **LC Technology ESP32_Relay_X2_Modbus_V1.1** на ESP32. Два реле, два оптоизолированных входа, RS485 и локальный веб-интерфейс. Modbus RTU slave и master, универсальный банк регистров и профиль внешних устройств для dashboard и скриптов.
+
+
+
+## Фотографии
+
+| Передняя сторона | Обратная сторона |
+| --- | --- |
+| ![Передняя сторона](github/images/relay-x2-modbus/front.png) | ![Обратная сторона](github/images/relay-x2-modbus/back.png) |
+
+| Интерфейсы | Размеры |
+| --- | --- |
+| ![Интерфейсы](github/images/relay-x2-modbus/interfaces.jpg) | ![Размеры](github/images/relay-x2-modbus/dimensions.jpg) |
 
 ## Что это за устройство
 
@@ -27,7 +39,10 @@
 | Входы | 2, оптоизоляция TLP785GB, 4.7 кОм, до ~24 В |
 | RS485 | SP3485E, **без гальванической изоляции** |
 | Питание | 7–24 В DC или 5 В Type-C |
-| Прошивка | CH340 + Type-C (UART) |
+| Реле (модель) | SONGLE SRD-05VDC-SL-C, 10 A 250 V AC / 10 A 30 V DC |
+| USB / прошивка | CH340 + Type-C, кнопки BOOT и RST |
+| Размеры | 87 × 68 мм, отверстия 4 мм, вес ~105 г |
+| Индикация | LED питания/статуса |
 | Wi-Fi | 802.11 b/g/n, 2.4 ГГц |
 | Среда | PlatformIO + Arduino |
 
@@ -273,3 +288,13 @@ Master пишет значения точек в банк по `local`. Dashboar
 - Только функции `01/02/03/04` для чтения.
 - Один master-профиль на устройство; slave и master не работают одновременно.
 - Пока идёт проверка точки из диалога, опрос приостановлен.
+
+## Дополнительная информация
+
+- Производитель: **Shenzhen LC Technology**; страница модели — [ESP32 Modbus dual-channel relay RS485 2-input 2-output optocoupler](http://www.chinalctech.com/m/view.php?aid=979).
+- ESPHome-карточка устройства (PR #1921): [ESP32_Relay_X2_Modbus_v1.1](https://github.com/mcurry-va/esphome-devices/blob/main/src/docs/devices/ESP32_Relay_X2_Modbus_v1.1/index.md).
+- Родственная плата [ESP32_Relay_X4_Modbus_V1.3](https://devices.esphome.io/devices/esp32_relay_x4_modbus_v13/) — ESPHome-карточка семейства X4 (4 реле / 4 входа).
+- Пример покупки: [eBay](https://www.ebay.co.uk/itm/198658928427).
+- [LC Technology](http://www.chinalctech.com/).
+
+> Официальной документации на X2 v1.1 нет: страница LC Technology содержит только фотографии. Распиновка собрана по карточке ESPHome (PR #1921); пины `Input 1/2` и `RS485 DE` помечены автором как TBC и требуют проверки мультиметром на конкретном экземпляре.
