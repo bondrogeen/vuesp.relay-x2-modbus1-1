@@ -30,12 +30,11 @@ void onWsEventTasks(void* arg, uint8_t* data, size_t len, uint32_t clientId, uin
   if (task == KEY_PORT && info->len == sizeof(port)) {
     memcpy(&port, data, sizeof(port));
   }
-  if (task == KEY_MESSAGE && info->len == sizeof(message)) {
-    memcpy(&message, data, sizeof(message));
-  }
+#if VUESP_DISCOVERY
   if (task == KEY_DISCOVERY && info->len == sizeof(discovery)) {
     memcpy(&discovery, data, sizeof(discovery));
   }
+#endif
   if (task == KEY_INFO && info->len == sizeof(infoFS)) {
     diagSetDiagnostics(data[offsetof(Info, diagnostics)]);
   }
@@ -43,6 +42,39 @@ void onWsEventTasks(void* arg, uint8_t* data, size_t len, uint32_t clientId, uin
 
 #define FILE_LIST_BATCH 4
 
+#if defined(ESP8266)
+static Dir fileDir;
+static bool fileListing = false;
+
+static void fileListBegin(const char* name) {
+  fileDir = Dir();
+  fileDir = LittleFS.openDir(name);
+  fileListing = true;
+}
+
+static bool fileListPoll() {
+  if (!fileListing) return false;
+
+  uint8_t count = 0;
+  while (count < FILE_LIST_BATCH && fileDir.next()) {
+    memset(files.name, 0, sizeof(files.name));
+    fileDir.fileName().toCharArray(files.name, sizeof(files.name));
+    files.size = fileDir.fileSize();
+    files.isFile = fileDir.isFile();
+    files.isDir = fileDir.isDirectory();
+    wsSend((uint8_t*)&files, sizeof(files));
+    yield();
+    count++;
+  }
+
+  if (count < FILE_LIST_BATCH) {
+    fileListing = false;
+    fileDir = Dir();
+  }
+  return fileListing;
+}
+
+#elif defined(ESP32)
 static File fileRoot;
 static File fileEntry;
 static bool fileListing = false;
@@ -80,6 +112,7 @@ static bool fileListPoll() {
   }
   return fileListing;
 }
+#endif
 
 #define SCAN_TIMEOUT_MS 20000
 #define SCAN_RESULT_BATCH 4
@@ -92,9 +125,13 @@ static int scanIndex = 0;
 static void scanWiFiStart() {
   if (scanPending) return;
 
+#if defined(ESP32)
   // max_ms_per_chan × 20 = core scan timeout; the default 300 ms gives 6 s,
   // which is too short for a busy 2.4 GHz band.
   const int started = WiFi.scanNetworks(true, false, false, 1000);
+#else
+  const int started = WiFi.scanNetworks(true);
+#endif
   if (started == WIFI_SCAN_RUNNING || started >= 0) {
     scanPending = true;
     scanStartedAt = millis();
@@ -195,12 +232,10 @@ void loopTask(uint32_t now) {
     scanWiFiStart();
   }
   scanWiFiPoll();
-  if (tasks[KEY_MESSAGE]) {
-    tasks[KEY_MESSAGE] = false;
-    eventRunner();
-  }
+#if VUESP_DISCOVERY
   if (tasks[KEY_DISCOVERY]) {
     tasks[KEY_DISCOVERY] = false;
     commDiscovery();
   }
+#endif
 }

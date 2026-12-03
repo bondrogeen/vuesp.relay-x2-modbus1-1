@@ -5,7 +5,6 @@
 
 #include "../libs/UnixTime.h"
 #include "./gpio/gpio.h"
-#include "./runner/runner.h"
 
 // ESP32_Relay_X2_Modbus_V1.1
 #define RELAY_COUNT 2
@@ -13,8 +12,6 @@
 
 extern Device device;
 
-extern const uint8_t relayGpios[RELAY_COUNT];
-extern const uint8_t inputGpios[INPUT_COUNT];
 
 void setupDevice();
 void setupFirstDevice();

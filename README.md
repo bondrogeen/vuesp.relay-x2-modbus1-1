@@ -1,40 +1,38 @@
-# vuesp.relay-x2-modbus1-1
-
-Прошивка Vuesp для платы **LC Technology ESP32_Relay_X2_Modbus_V1.1**: два реле, два оптоизолированных входа и RS485 на ESP32.
+# ESP32_Relay_X2_Modbus_V1.1 — 2 реле, 2 входа, RS485
 
 ![Плата ESP32_Relay_X2_Modbus_V1.1](github/images/relay-x2-modbus/board.svg)
 
-Проект собран на базе шаблона [Vuesp](https://github.com/bondrogeen/vuesp): прошивка PlatformIO **5.0.12** + web UI **0.2.0** на Vue 3 и `vuesp-components@5.2.1`.
-
-## Документация
-
-Подробное описание платы, распиновка, схема подключения, карта Modbus-регистров, ScriptRunner и ограничения — в [DOCS.md](./DOCS.md).
+**Коротко:** `vuesp.relay-x2-modbus1-1` — прошивка Vuesp **6.0.0** для платы **LC Technology ESP32_Relay_X2_Modbus_V1.1** на ESP32. Два реле, два оптоизолированных входа, RS485 и локальный веб-интерфейс. Modbus RTU работает в обоих режимах: **slave** с универсальным банком регистров и **master** с профилем внешних устройств.
 
 ## Особенности
 
 - 2 реле: `GPIO33` и `GPIO25`, активный низкий уровень, NO/COM/NC.
 - 2 оптоизолированных входа: `GPIO27` и `GPIO26`, активный низкий уровень, до ~24 В.
 - Свободные пады: `G5`, `RX2`, `TX2`, `G21`, `G22`, `G23` (GPIO5/16/17/21/22/23).
-- Локальный веб-интерфейс: dashboard с реле, входами и падами, GPIO, файлы, настройки, OTA.
-- ScriptRunner: `relay()`, `input()`, `var()` и `modbus()`.
 - RS485: `GPIO19` TX, `GPIO18` RX, `GPIO32` DE — Modbus RTU **slave и master**.
+- Веб-интерфейс: dashboard с реле, входами и падами, GPIO, Modbus, файлы, настройки, OTA.
+- ScriptRunner: `relay()`, `input()`, `mbRead()`, `mbWrite()`, `mbWritable()`, `mbQuality()`.
+- События: `btn`, `btn_c`, `btn_l`, `btn_r`, `time`, `udp`, `modbus_read`, `modbus_write`, `modbus_error`.
+
+## Документация
+
+Подробное описание платы, распиновка, схема подключения, карта Modbus-регистров, ScriptRunner, профиль master и ограничения — в [DOCS.md](./DOCS.md).
 
 ## Modbus
 
 На странице `/device/modbus/` выбирается режим **Off / Slave / Master**. Настройки RS485 общие: скорость `4800/9600/19200`, чётность `None/Even/Odd`, стоп-биты `1/2`. Slave и master взаимоисключающие — на плате один UART и один DE.
 
-- **Slave**: адрес `1` по умолчанию, функции `01/02/03/04/05/0F`, фиксированная карта регистров. Настройки хранятся в `ConfigStore` и переживают перезагрузку.
-- **Master**: профиль до 8 устройств, 64 точек и 32 переменных; опрос по интервалам, таймауты и повторы; типы `U16/S16/U32/S32/U64/S64/Float32/Float64/Bool/String/Bit/Enum/BCD`; запись в writable-точки; проверка точки из диалога: табы «Установка/Проверка», кадр по полям точки, автоматический или ручной CRC, декодированный ответ.
-- Профиль хранится бинарно в `/tmp/modbus.bin` (magic, версия, размер, CRC32) и переносится экспортом/импортом `.bin`.
+- **Slave**: адрес `1` по умолчанию, фиксированная карта (реле, входы, маски, системные регистры) и универсальный банк `100–227`, типы значений в котором задаёт скрипт через `DEF_MB_*`.
+- **Master**: до 8 устройств и 64 точек; опрос по интервалам, таймауты и повторы; типы `U16/S16/U32/S32/U64/S64/Float32/Float64/Bool/String/Bit/Enum/BCD`; запись в writable-точки и проверка точки из диалога. Значения точек лежат в банке по адресу `local`.
 
-Переменные master доступны в dashboard по пути `vars.<id>.value`. Подробности, карта регистров и формат профиля — в [DOCS.md](./DOCS.md#modbus-rtu-slave-и-master).
+Профиль master хранится бинарно в `/tmp/modbus.bin` и переносится экспортом/импортом `.bin`. Dashboard получает изменения банка по WebSocket и декодирует их по профилю.
 
 ## Плата и окружение
 
 - PlatformIO env: `esp32` (`esp32dev`, `espressif32@7.0.1`).
-- Прошивка ESP32-only: ветки ESP8266/ESP32-C3 из шаблона удалены.
-- Прошивка: `platformio.ini`.
-- Web UI: `vue/`, Vue 3.5 + Vite 6 + `vuesp-components@5.2.1`.
+- Прошивка ESP32-only.
+- Конфигурация проекта: `vuesp.config.yaml`, карта Modbus: `config/modbus/map.yaml`.
+- Web UI: `vue/`, Vue 3.5 + Vite 6 + `vuesp-components@6.2.6`.
 - Файловая система: LittleFS, веб-сборка попадает в `data/www`.
 
 ## Сборка
@@ -58,25 +56,3 @@ npm run build
 ~/.platformio/penv/bin/pio run
 ~/.platformio/penv/bin/pio run -t buildfs
 ```
-
-## Возможности
-
-- локальный веб-интерфейс без облака;
-- настройка Wi-Fi, безопасности, GPIO и файловой системы;
-- dashboard с плитками реле, входов и переменных Modbus master;
-- сценарии и автоматизация;
-- обновление прошивки и файловой системы через веб-интерфейс.
-
-## CI
-
-GitHub Actions собирает web UI, прошивку и LittleFS для `esp32`, запускает тесты ScriptRunner и публикует артефакты в релиз при пуше тега.
-
-## Репозиторий
-
-<https://github.com/bondrogeen/vuesp.relay-x2-modbus1-1>
-
-## Источники
-
-- ESPHome, карточка устройства (PR #1921): <https://github.com/esphome/devices.esphome.io/pull/1921>
-- Родственная плата `ESP32_Relay_X4_Modbus_V1.3`: <https://devices.esphome.io/devices/esp32_relay_x4_modbus_v13/>
-- LC Technology, страница продукта: <http://www.chinalctech.com/m/view.php?aid=979>

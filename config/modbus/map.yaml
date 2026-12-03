@@ -1,0 +1,31 @@
+# ESP32_Relay_X2_Modbus_V1.1: 2 relays, 2 inputs, RS485 (SP3485E).
+# Generated: src/generated/modbusMap.h and vue/src/generated/modbusMap.json.
+version: 1
+
+hardware:
+  # Fresh configs start as a Modbus slave; the role can be switched in the UI.
+  role: slave
+  rx: 18
+  tx: 19
+  de: 32
+  coils:
+    count: 2
+    source: output
+    invert: true
+    label: modbus.relayOutputs
+  discretes:
+    count: 2
+    source: input
+    invert: true
+    label: modbus.relayInputs
+  system:
+    - { register: 0, source: inputMask, label: modbus.relayInputMask }
+    - { register: 1, source: outputMask, label: modbus.relayOutputMask }
+    - { register: 21, source: inputRaw, label: modbus.relayRawInput }
+    - { register: 22, source: outputRaw, label: modbus.relayRawOutput }
+
+# Universal register bank shared by slave and master. Raw 16-bit cells;
+# value types live in scripts (DEF_MB_*) and master points.
+bank:
+  start: 100
+  count: 128

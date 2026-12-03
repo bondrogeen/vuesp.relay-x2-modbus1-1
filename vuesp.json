@@ -1,0 +1,37 @@
+{
+  "$schema": "https://vuesp.ru/schemas/vuesp.json",
+  "version": 1,
+  "repository": "https://github.com/bondrogeen/vuesp.relay-x2-modbus1-1",
+  "name": "vuesp.relay-x2-modbus1-1",
+  "summary": "ESP32 Relay X2 Modbus V1.1: 2 relays, 2 opto-isolated inputs and RS485 Modbus RTU slave/master.",
+  "description": "## Vuesp Relay X2 Modbus\n\nПрошивка ESP32 для платы LC Technology ESP32_Relay_X2_Modbus_V1.1: два реле, два оптоизолированных входа и RS485. Modbus RTU работает в обоих режимах — slave с универсальным банком регистров и master с профилем внешних устройств.\n\nScriptRunner предоставляет `relay`, `input`, `mbRead`, `mbWrite`, `mbWritable` и `mbQuality`. На dashboard есть плитки реле, входов и свободных падов платы.",
+  "descriptionEn": "## Vuesp Relay X2 Modbus\n\nESP32 firmware for the LC Technology ESP32_Relay_X2_Modbus_V1.1 board: two relays, two opto-isolated inputs and RS485. Modbus RTU works in both roles — slave with a universal register bank and master with an external device profile.\n\nScriptRunner exposes `relay`, `input`, `mbRead`, `mbWrite`, `mbWritable` and `mbQuality`. The dashboard contains tiles for the relays, inputs and free pads.",
+  "logo": "github/images/relay-x2-modbus/board.svg",
+  "screenshots": [],
+  "platforms": [
+    "ESP32"
+  ],
+  "tags": [
+    "esp32",
+    "io",
+    "modbus",
+    "optoisolated",
+    "relay",
+    "rs485"
+  ],
+  "firmware": {
+    "version": "6.0.0",
+    "board": "esp32"
+  },
+  "links": {
+    "docs": "https://github.com/bondrogeen/vuesp.relay-x2-modbus1-1/blob/master/DOCS.md"
+  },
+  "license": "MIT",
+  "createdWith": "vuesp-create@1.1.1",
+  "createdAt": "2026-12-03T17:48:16.295Z",
+  "template": {
+    "source": "github:bondrogeen/vuesp",
+    "ref": "master",
+    "commit": "4b8a7c6b350d6b201f036eebd9d9692aea01545a"
+  }
+}

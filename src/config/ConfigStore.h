@@ -11,7 +11,8 @@
 #define CONFIG_STORE_FORMAT_VERSION 1
 #define CONFIG_DEVICE_VERSION 1
 #define CONFIG_PORTS_VERSION 1
-#define CONFIG_MODBUS_VERSION 3
+#define CONFIG_MODBUS_VERSION 5
+#define CONFIG_SERIAL_VERSION 1
 
 #ifndef CONFIG_STORE_MAX_PENDING
 #define CONFIG_STORE_MAX_PENDING 5
@@ -19,7 +20,7 @@
 
 // Fixed arena for data copied by write(); no heap, no lifetime requirements.
 #ifndef CONFIG_STORE_ARENA_SIZE
-#define CONFIG_STORE_ARENA_SIZE 2048
+#define CONFIG_STORE_ARENA_SIZE 384
 #endif
 
 // Do not write the config file more often than this.

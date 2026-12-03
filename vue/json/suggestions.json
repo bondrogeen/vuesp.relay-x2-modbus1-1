@@ -1,24 +1,10 @@
 [
   {
-    "label": "var",
-    "type": "func",
-    "insert": "var('${0}')",
-    "detail": "var(id:string) => value:number | string<br>var(id:string, value:number | string) => ok:number",
-    "description": "Read or write a Modbus variable. Writing updates the value and, for master/local sources, the point."
-  },
-  {
-    "label": "modbus",
-    "type": "func",
-    "insert": "modbus('${0}', '${1}')",
-    "detail": "modbus(device:string | number, point:string | number) => value:number<br>modbus(device:string | number, point:string | number, value:number | string) => ok:number",
-    "description": "Read or write a Modbus profile point directly. Device and point accept an ID or a numeric Modbus address; use the ID when addresses repeat."
-  },
-  {
     "label": "relay",
     "type": "func",
     "insert": "relay(${0}, ${1})",
-    "detail": "relay(n:number, state:number) => state:number",
-    "description": "Set relay n (1–2): 1 = ON, 0 = OFF. Returns -1 for an invalid n."
+    "detail": "relay(n:number, state:number) => state:number<br>relay(n:number) => state:number",
+    "description": "Read or set relay n (1–2): 1 = ON, 0 = OFF. Returns -1 for an invalid n."
   },
   {
     "label": "input",
@@ -28,8 +14,36 @@
     "description": "Read input n (1–2): 1 = active, 0 = inactive. Returns -1 for an invalid n."
   },
   {
-    "label": "modbus",
+    "label": "udp",
+    "type": "func",
+    "insert": "udp(${0}, ${1})",
+    "detail": "udp(peer:number, value:string | number | array) => ok:number",
+    "description": "Send UDP data."
+  },
+  {
+    "label": "udp",
     "type": "event",
-    "detail": "a Modbus master variable changed<br>read it with var(id:string)"
+    "detail": "UDP packet from a peer<br>$e0=peer:number<br>$e1=type:number (0 text, 1 int, 2 uint, 3 float, 4 bytes)<br>$e2=size:number"
+  },
+  {
+    "label": "ds",
+    "type": "func",
+    "insert": "ds(${0})",
+    "detail": "ds(id:string | number) => temperature:float",
+    "description": "Dallas temperature."
+  },
+  {
+    "label": "dsCount",
+    "type": "func",
+    "insert": "dsCount()",
+    "detail": "dsCount() => count:uint",
+    "description": "Dallas sensor count."
+  },
+  {
+    "label": "udpData",
+    "type": "func",
+    "insert": "udpData(${0})",
+    "detail": "udpData(type:number) => any",
+    "description": "Read UDP payload."
   }
 ]

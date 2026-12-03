@@ -1,5 +1,14 @@
 #include "./init.h"
 
+#include <string.h>
+
+#if defined(ARDUINO_ESP32C3_DEV)
+#include "esp_wifi.h"
+#endif
+#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
+#include <ETH.h>
+#endif
+
 uint8_t isFirstWifi = 0;
 
 Info infoFS = {KEY_INFO, DEF_DEVICE_FIRMWARE, 0, 0, 0};
@@ -22,9 +31,45 @@ Settings settings = {
     DEF_WIFI_SSID,
     DEF_WIFI_PASS,
     DEF_AUTH_LOGIN,
-    DEF_AUTH_PASS};
+    DEF_AUTH_PASS,
+    DEF_ETH_ENABLED,
+    DEF_ETH_DHCP,
+    DEF_ETH_IP,
+    DEF_ETH_SUBNET,
+    DEF_ETH_GETEWAY,
+    DEF_ETH_DNS};
+
+void initEthernet() {
+#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
+  if (!settings.ethEnabled) return;
+  ETH.begin(ETH_ADDR, ETH_POWER_PIN, ETH_MDC_PIN, ETH_MDIO_PIN, ETH_TYPE, ETH_CLK_MODE);
+  if (settings.ethDhcp) {
+    // A zero address explicitly starts the DHCP client on ESP32 Arduino.
+    ETH.config(IPAddress(0, 0, 0, 0), IPAddress(0, 0, 0, 0), IPAddress(0, 0, 0, 0));
+  } else {
+    ETH.config(IPAddress(settings.ethIp), IPAddress(settings.ethGateway), IPAddress(settings.ethSubnet),
+               IPAddress(settings.ethDns));
+  }
+#endif
+}
+
+void updateEthernetInfo(Info* info) {
+#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
+  const bool up = settings.ethEnabled && ETH.linkUp();
+  info->ethernet = up ? 1 : 0;
+  info->ethSpeed = up ? (uint8_t)ETH.linkSpeed() : 0;
+  const IPAddress ip = up ? ETH.localIP() : IPAddress(0, 0, 0, 0);
+  for (uint8_t i = 0; i < 4; i++) info->ethIp[i] = ip[i];
+#else
+  info->ethernet = 0;
+  info->ethSpeed = 0;
+  memset(info->ethIp, 0, sizeof(info->ethIp));
+#endif
+}
 
 uint32_t lastTimeInit = 0;
+uint32_t lastWifiAttempt = 0;
+uint8_t wifiAttempts = 0;
 uint8_t isConnected = 0;
 
 void reboot() {
@@ -51,6 +96,9 @@ void WiFiEvent(WiFiEvent_t event) {
 
 void initWiFi() {
   if (settings.wifiMode) {
+#if defined(ARDUINO_ESP32C3_DEV)
+    esp_wifi_set_max_tx_power(WIFI_POWER_8_5dBm);
+#endif
     WiFi.onEvent(WiFiEvent);
     WiFi.setHostname(settings.wifiSsid);
     if (settings.wifiMode == WIFI_STA)
@@ -90,7 +138,26 @@ void loopWiFi(uint32_t now) {
   if (now - lastTimeInit > 10000) {
     lastTimeInit = now;
   }
-  if (isConnected) {
+  if (isConnected || WiFi.status() == WL_CONNECTED) {
     updateIp();
+    wifiAttempts = 0;
+    return;
+  }
+
+  if (settings.wifiMode != WIFI_STA || !settings.wifiSsid[0]) return;
+  if (now - lastWifiAttempt < 15000) return;
+
+  lastWifiAttempt = now;
+  if (WiFi.status() == WL_CONNECTED) {
+    wifiAttempts = 0;
+    return;
+  }
+
+  wifiAttempts++;
+  if (wifiAttempts <= 3) {
+    WiFi.reconnect();
+  } else {
+    WiFi.begin(settings.wifiSsid, settings.wifiPass);
+    if (wifiAttempts >= 12) wifiAttempts = 1;
   }
 }
