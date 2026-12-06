@@ -7,7 +7,7 @@ export const VUESP_CONFIG = {
     "name": "vuesp.relay-x2-modbus1-1",
     "board": "esp32",
     "buildProfile": "standard",
-    "firmwareVersion": "6.0.0",
+    "firmwareVersion": "6.8.0",
     "deviceName": "vuesp.relay-x2"
   },
   "features": {

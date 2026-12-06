@@ -2,7 +2,7 @@
 
 ![Плата ESP32_Relay_X2_Modbus_V1.1](github/images/relay-x2-modbus/front.png)
 
-**Коротко:** `vuesp.relay-x2-modbus1-1` — прошивка Vuesp **6.0.0** для платы **LC Technology ESP32_Relay_X2_Modbus_V1.1** на ESP32. Два реле, два оптоизолированных входа, RS485 и локальный веб-интерфейс. Modbus RTU slave и master, универсальный банк регистров и профиль внешних устройств для dashboard и скриптов.
+**Коротко:** `vuesp.relay-x2-modbus1-1` — прошивка Vuesp **6.8.0** для платы **LC Technology ESP32_Relay_X2_Modbus_V1.1** на ESP32. Два реле, два оптоизолированных входа, RS485 и локальный веб-интерфейс. Modbus RTU slave и master, универсальный банк регистров и профиль внешних устройств для dashboard и скриптов.
 
 
 

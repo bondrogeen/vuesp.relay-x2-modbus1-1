@@ -4,8 +4,8 @@
   "repository": "https://github.com/bondrogeen/vuesp.relay-x2-modbus1-1",
   "name": "vuesp.relay-x2-modbus1-1",
   "summary": "LC Technology ESP32_Relay_X2_Modbus_V1.1: 2 реле, 2 оптоизолированных входа, RS485 Modbus RTU slave/master и локальный web UI Vuesp.",
-  "description": "## LC Technology ESP32_Relay_X2_Modbus_V1.1\n\nПлата автоматизации на ESP32-WROOM: два реле SONGLE SRD-05VDC-SL-C 10 A (NO/COM/NC), два оптоизолированных входа (TLP785GB + 4.7 кОм, до ~24 В), RS485 на SP3485E и USB Type-C с CH340. Питание 7–24 В DC на клеммах или 5 В по Type-C; размеры 87 × 68 мм, вес ~105 г; свободные пады G5, RX2, TX2, G21, G22, G23.\n\nПрошивка Vuesp 6.0.0 превращает плату в самостоятельное устройство с локальным web UI: dashboard с реле, входами и падами, настройка GPIO, ScriptRunner на байткоде, OTA и LittleFS. Облако не требуется — всё работает в локальной сети.\n\nModbus RTU работает в обоих режимах: **slave** с универсальным банком 100–227 и системными регистрами, **master** с профилем внешних устройств. Значения master лежат в банке по `local`, запись в writable-точки идёт по ACK, качество доступно через `mbQuality()`.\n\nScriptRunner: `relay()`, `input()`, `mbRead()`, `mbWrite()`, `mbWritable()`, `mbQuality()`; события `btn*`, `time`, `udp`, `modbus_read/write/error`.\n\nПолезные ссылки: [родственная плата ESP32_Relay_X4_Modbus_V1.3 (ESPHome)](https://devices.esphome.io/devices/esp32_relay_x4_modbus_v13/), [LC Technology](http://www.chinalctech.com/).",
-  "descriptionEn": "## LC Technology ESP32_Relay_X2_Modbus_V1.1\n\nAn ESP32-WROOM automation board with two 10 A SONGLE SRD-05VDC-SL-C relays (NO/COM/NC), two opto-isolated inputs (TLP785GB + 4.7 kΩ, up to ~24 V), an SP3485E RS485 transceiver and USB Type-C with CH340. Powered from 7–24 V DC terminals or 5 V over Type-C; 87 × 68 mm, ~105 g; free pads G5, RX2, TX2, G21, G22, G23.\n\nVuesp 6.0.0 turns the board into a self-contained device with a local web UI: a dashboard for relays, inputs and pads, GPIO setup, a bytecode ScriptRunner, OTA and LittleFS. No cloud is required.\n\nModbus RTU works in both roles: **slave** with a universal 100–227 register bank and system registers, **master** with an external device profile. Master values live in the bank at `local`, writable points are written with ACK, and quality is available through `mbQuality()`.\n\nScriptRunner exposes `relay()`, `input()`, `mbRead()`, `mbWrite()`, `mbWritable()` and `mbQuality()`; events: `btn*`, `time`, `udp`, `modbus_read/write/error`.\n\nLinks: [sibling ESP32_Relay_X4_Modbus_V1.3 (ESPHome)](https://devices.esphome.io/devices/esp32_relay_x4_modbus_v13/), [LC Technology](http://www.chinalctech.com/).",
+  "description": "## LC Technology ESP32_Relay_X2_Modbus_V1.1\n\nПлата автоматизации на ESP32-WROOM: два реле SONGLE SRD-05VDC-SL-C 10 A (NO/COM/NC), два оптоизолированных входа (TLP785GB + 4.7 кОм, до ~24 В), RS485 на SP3485E и USB Type-C с CH340. Питание 7–24 В DC на клеммах или 5 В по Type-C; размеры 87 × 68 мм, вес ~105 г; свободные пады G5, RX2, TX2, G21, G22, G23.\n\nПрошивка Vuesp 6.8.0 превращает плату в самостоятельное устройство с локальным web UI: dashboard с реле, входами и падами, настройка GPIO, ScriptRunner на байткоде, OTA и LittleFS. Облако не требуется — всё работает в локальной сети.\n\nModbus RTU работает в обоих режимах: **slave** с универсальным банком 100–227 и системными регистрами, **master** с профилем внешних устройств. Значения master лежат в банке по `local`, запись в writable-точки идёт по ACK, качество доступно через `mbQuality()`.\n\nScriptRunner: `relay()`, `input()`, `mbRead()`, `mbWrite()`, `mbWritable()`, `mbQuality()`; события `btn*`, `time`, `udp`, `modbus_read/write/error`.\n\nПолезные ссылки: [родственная плата ESP32_Relay_X4_Modbus_V1.3 (ESPHome)](https://devices.esphome.io/devices/esp32_relay_x4_modbus_v13/), [LC Technology](http://www.chinalctech.com/).",
+  "descriptionEn": "## LC Technology ESP32_Relay_X2_Modbus_V1.1\n\nAn ESP32-WROOM automation board with two 10 A SONGLE SRD-05VDC-SL-C relays (NO/COM/NC), two opto-isolated inputs (TLP785GB + 4.7 kΩ, up to ~24 V), an SP3485E RS485 transceiver and USB Type-C with CH340. Powered from 7–24 V DC terminals or 5 V over Type-C; 87 × 68 mm, ~105 g; free pads G5, RX2, TX2, G21, G22, G23.\n\nVuesp 6.8.0 turns the board into a self-contained device with a local web UI: a dashboard for relays, inputs and pads, GPIO setup, a bytecode ScriptRunner, OTA and LittleFS. No cloud is required.\n\nModbus RTU works in both roles: **slave** with a universal 100–227 register bank and system registers, **master** with an external device profile. Master values live in the bank at `local`, writable points are written with ACK, and quality is available through `mbQuality()`.\n\nScriptRunner exposes `relay()`, `input()`, `mbRead()`, `mbWrite()`, `mbWritable()` and `mbQuality()`; events: `btn*`, `time`, `udp`, `modbus_read/write/error`.\n\nLinks: [sibling ESP32_Relay_X4_Modbus_V1.3 (ESPHome)](https://devices.esphome.io/devices/esp32_relay_x4_modbus_v13/), [LC Technology](http://www.chinalctech.com/).",
   "logo": "github/images/relay-x2-modbus/front.png",
   "cover": "github/images/relay-x2-modbus/front.png",
   "screenshots": [
@@ -26,7 +26,7 @@
     "rs485"
   ],
   "firmware": {
-    "version": "6.0.0",
+    "version": "6.8.0",
     "board": "esp32"
   },
   "links": {
@@ -37,6 +37,6 @@
   "template": {
     "source": "github:bondrogeen/vuesp",
     "ref": "master",
-    "commit": "7135d48965266cf7dcb552d6ad5608639951e34e"
+    "commit": "5938d4aaab4ecc1f0b12bf15fff5bdd337e677dd"
   }
 }

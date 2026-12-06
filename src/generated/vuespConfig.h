@@ -8,7 +8,7 @@
 #define VUESP_PROJECT_NAME "vuesp.relay-x2-modbus1-1"
 #define VUESP_BOARD 2
 #define VUESP_FIRMWARE_MAJOR 6
-#define VUESP_FIRMWARE_MINOR 0
+#define VUESP_FIRMWARE_MINOR 8
 #define VUESP_FIRMWARE_PATCH 0
 
 // Features. Build flags may override these values.
@@ -98,7 +98,7 @@
 #define DEF_DEVICE_NAME "vuesp.relay-x2"
 #endif
 #ifndef DEF_DEVICE_FIRMWARE
-#define DEF_DEVICE_FIRMWARE {6, 0, 0}
+#define DEF_DEVICE_FIRMWARE {6, 8, 0}
 #endif
 #ifndef DEF_BOARD
 #define DEF_BOARD 2
