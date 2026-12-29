@@ -10,30 +10,31 @@ project:
   board: esp32
   buildProfile: standard
   # firmwareVersion/deviceName feed the generated [common] section and build flags.
-  firmwareVersion: "6.8.0"
+  firmwareVersion: "7.2.0"
   deviceName: "vuesp.relay-x2"
 
+# Enabled modules only: dashboard, discovery, modbus and script.
+# Serial console, Ethernet, I2C, USB and SD card are not part of this board.
 features:
-  script: true
-  modbus: true
-  # Real UART2 console; requires hardware.serial pins.
-  serial: false
-  discovery: true
   dashboard: true
-  # Wired network. Enable only on ESP32 boards with an RMII PHY.
-  ethernet: false
+  discovery: true
+  modbus: true
+  script: true
 
 hardware:
-  # The board pins are fixed in src/gpio/gpio.cpp:
+  # The board pins are fixed in src/gpio/gpioPorts.cpp:
   #   GPIO33/GPIO25 relays (active low), GPIO27/GPIO26 inputs (active low),
   #   GPIO5/16/17/21/22/23 free pads, GPIO18/19/32 RS485 RX/TX/DE.
   pins: []
   # Maximum number of independent OneWire buses (one per ONEWIRE GPIO).
   oneWireBuses: 2
-  # UART2 console pins. Required when features.serial is enabled.
-  # serial:
-  #   rx: 16
-  #   tx: 17
+
+storage:
+  # Show the LittleFS card in the file manager. The board has no SD card.
+  fs: true
+  sd:
+    enabled: false
+    bus: spi
 
 network:
   wifi:
@@ -45,7 +46,7 @@ network:
     ssid: ""
     password: ""
   ethernet:
-    # Defaults for Settings; applied only when features.ethernet is enabled.
+    # Network defaults stay in the Settings struct; the Ethernet module is off.
     enabled: true
     dhcp: true
     ip: 192.168.1.13
@@ -119,6 +120,10 @@ script:
       name: udp
       args: [peer, type, size]
       description: UDP packet
+    - id: 30
+      name: remote
+      dynamicArgs: true
+      description: remote event from peer
   functions:
     - id: 6
       name: input
@@ -144,12 +149,30 @@ script:
       maxArgs: 2
       ret: int
       description: send UDP data
+    - id: 3
+      name: subscribe
+      minArgs: 2
+      maxArgs: 3
+      ret: int
+      description: subscribe to peer event
+    - id: 4
+      name: unsubscribe
+      minArgs: 1
+      maxArgs: 2
+      ret: int
+      description: unsubscribe from peer event
+    - id: 5
+      name: emit
+      minArgs: 2
+      maxArgs: 2
+      ret: int
+      description: publish typed event
     - id: 8
-      name: udpData
+      name: getData
       minArgs: 1
       maxArgs: 1
       ret: any
-      description: read UDP payload
+      description: read event payload
     - id: 14
       name: ds
       minArgs: 1

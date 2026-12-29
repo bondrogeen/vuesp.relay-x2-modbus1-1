@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { DEFAULT_MANIFEST } from './types.ts';
-import type { CapabilityManifest } from './types.ts';
+import { configureScriptCore } from 'vuesp-components/script/core';
+import type { CapabilityManifest } from 'vuesp-components/script/core';
+import { DEFAULT_MANIFEST } from './profile.ts';
 import { computeErrorRanges, getCompletions, highlightBytecode, normalizeSuggestionInsert } from './editor.ts';
 import type { ISuggestion } from 'vuesp-components/types';
+
+configureScriptCore({ manifest: DEFAULT_MANIFEST });
 
 const manifest = DEFAULT_MANIFEST;
 
@@ -17,7 +20,7 @@ const constantsManifest: CapabilityManifest = {
     { name: 'DEF_UDP_FLOAT', type: 'int', value: 3, group: 'udp', description: 'float32' },
     { name: 'DEF_UDP_BYTES', type: 'int', value: 4, group: 'udp', description: 'Bytes, 64 max' },
   ],
-  constantArgs: { udpData: ['udp'] },
+  constantArgs: { getData: ['udp'] },
 };
 const scripts = ['boot', 'blink', 'display', 'chain'];
 
@@ -69,6 +72,12 @@ test('slot prefix suggests slots and data vars', () => {
   assert.ok(labels('$info.').includes('$info.freeHeap'));
 });
 
+test('event slots are not suggested', () => {
+  const items = labels('$', 1, true);
+  assert.ok(!items.some((label) => label.startsWith('$e')));
+  assert.ok(!items.includes('$e0'));
+});
+
 test('completion uses the whole word under the caret', () => {
   const source = 'log';
   const result = getCompletions(source, 1, manifest, scripts);
@@ -95,6 +104,16 @@ test('device fields are suggested as data paths', () => {
   assert.ok(items.includes('$device.analog'));
   assert.ok(items.includes('$device.message'));
   assert.ok(items.includes('$device.now'));
+});
+
+test('shared vars fields are suggested as data paths', () => {
+  const items = labels('$vars.');
+  assert.ok(items.includes('$vars.u0'));
+  assert.ok(items.includes('$vars.u9'));
+  assert.ok(items.includes('$vars.i0'));
+  assert.ok(items.includes('$vars.f4'));
+  assert.ok(items.includes('$vars.s1'));
+  assert.ok(!items.includes('$device.analog'));
 });
 
 const peers = [
@@ -172,8 +191,10 @@ test('ds helpers and count are suggested from the manifest', () => {
   assert.ok(labels('ds').includes('ds'));
 });
 
-test('udpData is suggested and old helpers are gone', () => {
-  assert.ok(labels('udpD').includes('udpData'));
+test('getData and emit are suggested and old helpers are gone', () => {
+  assert.ok(labels('getD').includes('getData'));
+  assert.ok(labels('em').includes('emit'));
+  assert.ok(!labels('udpD').includes('udpData'));
   assert.ok(!labels('udpT').includes('udpText'));
   assert.ok(!labels('udpI').includes('udpInt'));
   assert.ok(!labels('udpB').includes('udpByte'));
@@ -187,8 +208,8 @@ test('constants are suggested with short details', () => {
   assert.ok(result.items.every((item) => item.kind === 'constant'));
 });
 
-test('udpData argument suggests the udp constants', () => {
-  const source = 'udpData(';
+test('getData argument suggests the udp constants', () => {
+  const source = 'getData(';
   const result = getCompletions(source, source.length, constantsManifest, scripts);
   assert.ok(result);
   assert.equal(result.start, 8);
@@ -197,8 +218,8 @@ test('udpData argument suggests the udp constants', () => {
   assert.ok(result.items.every((item) => item.kind === 'constant'));
 });
 
-test('udpData numeric argument filters and inserts a constant name', () => {
-  const source = 'udpData(2';
+test('getData numeric argument filters and inserts a constant name', () => {
+  const source = 'getData(2';
   const result = getCompletions(source, source.length, constantsManifest, scripts);
   assert.ok(result);
   assert.ok(result.items.some((item) => item.insert === 'DEF_UDP_UINT'));
@@ -207,7 +228,7 @@ test('udpData numeric argument filters and inserts a constant name', () => {
 
 test('caret at the start of a word does not open suggestions', () => {
   assert.equal(getCompletions('log', 0, manifest, scripts), null);
-  assert.equal(getCompletions('udpData(DEF_UDP_UINT)', 8, constantsManifest, scripts), null);
+  assert.equal(getCompletions('getData(DEF_UDP_UINT)', 8, constantsManifest, scripts), null);
 });
 
 test('caret inside a word still opens suggestions', () => {
@@ -238,6 +259,11 @@ test('device paths are highlighted as data', () => {
   assert.match(html, /text-cyan-dark-30/);
 });
 
+test('vars paths are highlighted as data', () => {
+  const html = highlightBytecode('$vars.u0 = 1;', manifest);
+  assert.match(html, /text-cyan-dark-30/);
+});
+
 test('function prefix suggests manifest function', () => {
   const result = getCompletions('fad', 3, manifest, scripts);
   assert.ok(result);
@@ -254,6 +280,17 @@ test('builtin call inserts empty script name', () => {
   assert.ok(call);
   assert.equal(call.insert, "call('')");
   assert.equal(call.caret, 6);
+});
+
+test('wait hint uses milliseconds and an optional string unit', () => {
+  const result = getCompletions('wai', 3, manifest, scripts);
+  assert.ok(result);
+  const wait = result.items.find((item) => item.label === 'wait');
+  assert.ok(wait);
+  assert.match(wait.detail, /wait\(1000\)/);
+  assert.match(wait.detail, /'s'/);
+  assert.doesNotMatch(wait.detail, /\d+(ms|s|m|h)/);
+  assert.equal(wait.insert, 'wait()');
 });
 
 test('keyword while inserts block snippet', () => {
@@ -368,4 +405,268 @@ test('time event completion inserts hours and minutes', () => {
   const item = result.items.find((entry) => entry.label === "on('time')");
   assert.ok(item);
   assert.match(item.insert, /on\('time', \(hours, minutes\) =>/);
+});
+
+test('on keyword snippet uses an empty arrow handler', () => {
+  const result = getCompletions('on', 2, manifest, scripts);
+  assert.ok(result);
+  const item = result.items.find((entry) => entry.label === 'on');
+  assert.ok(item);
+  assert.equal(item.insert, "on('event', () => {\n  \n});\n");
+});
+
+test('event snippet without parameters uses an empty arrow handler', () => {
+  const result = getCompletions('cu', 2, manifest, ['custom'], false, [
+    { label: 'custom', type: 'event', description: 'no args' },
+  ]);
+  assert.ok(result);
+  const item = result.items.find((entry) => entry.label === "on('custom')");
+  assert.ok(item);
+  assert.equal(item.insert, "on('custom', () => {\n  \n});\n");
+});
+
+test('highlight marks subscribe parameters as locals and subscribe as keyword', () => {
+  const html = highlightBytecode(
+    "subscribe(12882553, 'port_c', (input, value) => {\n  log(input, value);\n});",
+    manifest,
+  );
+  assert.match(html, /text-cyan-dark-30[^>]*>input</);
+  assert.match(html, /text-cyan-dark-30[^>]*>value</);
+  assert.match(html, /text-purple-main[^>]*>subscribe</);
+  assert.doesNotMatch(html, /\$e\d/);
+});
+
+test('subscribe handler arguments are offered inside the callback', () => {
+  const source = "subscribe(12882553, 'port_c', (input, value) => {\n  in";
+  const result = getCompletions(source, source.length, manifest, scripts);
+  assert.ok(result);
+  assert.ok(result.items.some((item) => item.label === 'input' && item.kind === 'slot'));
+});
+
+test('on context no longer offers the remote event', () => {
+  assert.ok(!labels("on('r").includes('remote'));
+  const items = labels('o', 1, true);
+  assert.ok(!items.some((label) => label.includes('remote')));
+});
+
+test('subscribe stays in manifest but is offered as a syntax snippet', () => {
+  assert.ok(manifest.functions.some((fn) => fn.name === 'subscribe'));
+  const result = getCompletions('sub', 3, manifest, scripts);
+  assert.ok(result);
+  const items = result.items.filter((item) => item.label === 'subscribe');
+  assert.equal(items.length, 1);
+  assert.equal(items[0]?.kind, 'keyword');
+  assert.match(items[0]?.detail ?? '', /subscribe\(peer/);
+  assert.match(items[0]?.insert ?? '', /^subscribe\(/);
+  assert.match(items[0]?.insert ?? '', /'event'/);
+  assert.match(items[0]?.insert ?? '', /=>/);
+});
+
+test('unsubscribe stays an ordinary manifest function', () => {
+  assert.ok(labels('un').includes('unsubscribe'));
+});
+
+const subscribePeers = [
+  {
+    label: '12882553 (192.168.11.46)',
+    insert: '12882553',
+    detail: '192.168.11.46 · online',
+    match: '12882553 192.168.11.46 0x00C49279 12882553 (192.168.11.46)',
+    kind: 'peer' as const,
+  },
+  {
+    label: '14291611 (192.168.11.132)',
+    insert: '14291611',
+    detail: '192.168.11.132 · online',
+    match: '14291611 192.168.11.132 0x00DA129B 14291611 (192.168.11.132)',
+    kind: 'peer' as const,
+  },
+];
+
+const subscribeCompletions = [
+  { functionName: 'subscribe', argIndex: 0, items: subscribePeers },
+];
+
+test('subscribe first argument suggests peers with labels, ip and decimal insert', () => {
+  const source = 'subscribe(';
+  const result = getCompletions(
+    source,
+    source.length,
+    manifest,
+    scripts,
+    false,
+    [],
+    subscribeCompletions,
+  );
+  assert.ok(result);
+  const first = result.items.find((item) => item.insert === '12882553');
+  assert.ok(first);
+  assert.equal(first.label, '12882553 (192.168.11.46)');
+  assert.equal(first.kind, 'peer');
+  assert.ok(result.items.every((item) => item.kind === 'peer'));
+  assert.ok(result.items.some((item) => item.insert === '14291611'));
+});
+
+test('subscribe peer completion filters by decimal id and replaces the argument', () => {
+  const source = 'subscribe(142';
+  const result = getCompletions(
+    source,
+    source.length,
+    manifest,
+    scripts,
+    false,
+    [],
+    subscribeCompletions,
+  );
+  assert.ok(result);
+  assert.equal(result.start, 'subscribe('.length);
+  assert.equal(result.end, source.length);
+  assert.deepEqual(result.items.map((item) => item.insert), ['14291611']);
+});
+
+test('subscribe peer completion matches by ip address', () => {
+  const source = 'subscribe(192.168.11.132';
+  const result = getCompletions(
+    source,
+    source.length,
+    manifest,
+    scripts,
+    false,
+    [],
+    subscribeCompletions,
+  );
+  assert.ok(result);
+  assert.deepEqual(result.items.map((item) => item.insert), ['14291611']);
+});
+
+test('subscribe event name completion uses the events.list cache', () => {
+  const source = "subscribe(12882553, 'po";
+  const result = getCompletions(source, source.length, manifest, scripts, false, [], [], {
+    port_c: ['gpio', 'value', 'count'],
+    btn_c: ['gpio', 'value', 'count'],
+  });
+  assert.ok(result);
+  assert.deepEqual(result.items.map((item) => item.label), ['port_c']);
+  assert.equal(result.items[0]?.detail, 'gpio, value, count');
+  assert.equal(
+    result.items[0]?.signature,
+    "subscribe(peerId, 'port_c', (gpio, value, count) => ...)",
+  );
+  assert.equal(result.items[0]?.insert, 'port_c');
+  assert.equal(source.slice(result.start, result.end), 'po');
+});
+
+test('subscribe event name completion shows all cached events on empty prefix', () => {
+  const source = "subscribe(12882553, '";
+  const result = getCompletions(source, source.length, manifest, scripts, false, [], [], {
+    port_c: ['gpio', 'value'],
+    led: [],
+  });
+  assert.ok(result);
+  assert.deepEqual(result.items.map((item) => item.label).sort(), ['led', 'port_c']);
+  const led = result.items.find((item) => item.label === 'led');
+  assert.equal(led?.detail, 'no arguments');
+  assert.equal(led?.signature, "subscribe(peerId, 'led', () => ...)");
+  const port = result.items.find((item) => item.label === 'port_c');
+  assert.equal(port?.detail, 'gpio, value');
+});
+
+test('subscribe event completion uses local manifest argument names', () => {
+  const source = "subscribe(1, 'btn";
+  const result = getCompletions(source, source.length, manifest, scripts, false, [], [], {
+    btn: [],
+  });
+  assert.ok(result);
+  const item = result.items.find((entry) => entry.label === 'btn');
+  assert.ok(item);
+  assert.equal(item.detail, 'gpio, value');
+  assert.equal(item.signature, "subscribe(peerId, 'btn', (gpio, value) => ...)");
+});
+
+test('typed subscribe handler completion uses cached type and size names', () => {
+  const source = "subscribe(12882553, 'te";
+  const result = getCompletions(source, source.length, manifest, scripts, false, [], [], {
+    temp: ['type', 'size'],
+  });
+  assert.ok(result);
+  const item = result.items.find((entry) => entry.label === 'temp');
+  assert.ok(item);
+  assert.equal(item.detail, 'type, size');
+  assert.equal(item.signature, "subscribe(peerId, 'temp', (type, size) => ...)");
+  assert.equal(item.insert, 'temp');
+});
+
+test('highlight marks getData and handler type/size params as locals', () => {
+  const html = highlightBytecode(
+    "subscribe(12882553, 'temp', (type, size) => {\n  $u0 = getData(type);\n});",
+    manifest,
+  );
+  assert.match(html, /text-cyan-dark-30[^>]*>type</);
+  assert.match(html, /text-cyan-dark-30[^>]*>size</);
+  assert.match(html, /text-blue-600[^>]*>getData</);
+});
+
+test('typed remote handler params are offered inside the callback', () => {
+  const source = "subscribe(12882553, 'temp', (type, size) => {\n  ty";
+  const result = getCompletions(source, source.length, manifest, scripts);
+  assert.ok(result);
+  assert.ok(result.items.some((item) => item.label === 'type' && item.kind === 'slot'));
+});
+
+test('subscribe event name completion prefers argumentCompletions provider', () => {
+  const source = "subscribe(1, 'le";
+  const result = getCompletions(
+    source,
+    source.length,
+    manifest,
+    scripts,
+    false,
+    [],
+    [
+      {
+        functionName: 'subscribe',
+        argIndex: 1,
+        items: [
+          {
+            label: 'led',
+            insert: 'led',
+            detail: 'power state',
+            match: 'led power',
+            kind: 'event',
+          },
+        ],
+      },
+    ],
+  );
+  assert.ok(result);
+  assert.deepEqual(result.items.map((item) => item.label), ['led']);
+  assert.equal(result.items[0]?.detail, 'power state');
+  assert.equal(result.items[0]?.insert, 'led');
+  assert.equal(result.items[0]?.kind, 'event');
+});
+
+test('subscribe event name completion returns null when the cache has no match', () => {
+  const source = "subscribe(1, 'zz";
+  assert.equal(
+    getCompletions(source, source.length, manifest, scripts, false, [], [], {
+      port_c: ['gpio'],
+    }),
+    null,
+  );
+  assert.equal(getCompletions("subscribe(1, 'po", 17, manifest, scripts), null);
+});
+
+test('subscribe completion is recognized without an explicit dynamicArgs flag', () => {
+  const fallback: CapabilityManifest = {
+    ...manifest,
+    events: manifest.events.map((event) =>
+      event.name === 'remote' ? { id: event.id, name: event.name, params: event.params } : event,
+    ),
+  };
+  const source = "subscribe(1, 'po";
+  const result = getCompletions(source, source.length, fallback, scripts, false, [], [], {
+    port_c: ['gpio'],
+  });
+  assert.ok(result);
+  assert.ok(result.items.some((item) => item.label === 'port_c'));
 });

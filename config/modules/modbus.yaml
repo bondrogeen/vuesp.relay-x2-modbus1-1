@@ -17,6 +17,7 @@ requires:
     - esp32
     - pico32
     - esp32-c3-devkitm-1
+    - esp32-s3
 
 firmware:
   files:
@@ -24,8 +25,15 @@ firmware:
   srcFilter:
     exclude:
       - modbus/*
-  defines:
-    VUESP_MODBUS: 1
+  lifecycle:
+    order: 30
+    include: src/modbus/modbus.h
+    first: setupFirstModbus
+    setup: setupModbus
+    loop: loopModbus
+  protocol:
+    file: src/modbus/protocol.h
+    structs: [ModbusDevice, ModbusPoint, ModbusProfile, ModbusBank, ModbusRaw, Modbus]
 
 web:
   servicePages:

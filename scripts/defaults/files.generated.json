@@ -1,0 +1,29 @@
+{
+  "version": 3,
+  "files": [
+    {
+      "name": "boot.bc",
+      "sha256": "c098e137005bdc6e39a26775761471e720441d1582d83374eb6052da4b4fa6ee"
+    },
+    {
+      "name": "gpio_demo.bc",
+      "sha256": "11d57cd7cd8b32769067393da20717771db741033b63794441bc1a79fa1de047"
+    },
+    {
+      "name": "gpio_events.bc",
+      "sha256": "455d9bd756b85bd0d5476d1cda0ff0280a404d833580a252d3d4e581d9129451"
+    },
+    {
+      "name": "master_x2.bc",
+      "sha256": "852c6f853185449b3f4794fd1f57a5131eb17658cc1c46ebfac3eade8b7c6be8"
+    },
+    {
+      "name": "slave_scenario.bc",
+      "sha256": "271ab08902468cff939bf2288e18b91fc0656bc79236180a014dc0bfb1bc4d89"
+    },
+    {
+      "name": "modbus_bank.bc",
+      "sha256": "edc120e258c1dfdd4aa6c3524d833d31b77735937e46a88bc3f2bd4bc06ceb48"
+    }
+  ]
+}

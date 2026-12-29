@@ -4,23 +4,30 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "./ConfigFormat.h"
+
 #define CONFIG_STORE_PATH "/tmp/config.bin"
-#define CONFIG_LEGACY_DEVICE_PATH "/tmp/device.io"
-#define CONFIG_LEGACY_GPIO_PATH "/tmp/gpio.bin"
 
 #define CONFIG_STORE_FORMAT_VERSION 1
 #define CONFIG_DEVICE_VERSION 1
-#define CONFIG_PORTS_VERSION 1
-#define CONFIG_MODBUS_VERSION 5
-#define CONFIG_SERIAL_VERSION 1
+#define CONFIG_PORTS_VERSION 5
+#define CONFIG_MODBUS_VERSION 6
+#define CONFIG_SERIAL_VERSION 2
+#define CONFIG_I2C_VERSION 1
+#define CONFIG_USB_VERSION 1
+
+// The binary store layout (header offsets, record offsets, CRC-32) lives in
+// ConfigFormat.h; the file is a contract fixed by CONFIG_STORE_FORMAT_VERSION.
 
 #ifndef CONFIG_STORE_MAX_PENDING
 #define CONFIG_STORE_MAX_PENDING 5
 #endif
 
 // Fixed arena for data copied by write(); no heap, no lifetime requirements.
+// The board stores the ports table (13 pins x 13-byte PortConfig) plus other
+// pending records.
 #ifndef CONFIG_STORE_ARENA_SIZE
-#define CONFIG_STORE_ARENA_SIZE 384
+#define CONFIG_STORE_ARENA_SIZE 1280
 #endif
 
 // Do not write the config file more often than this.
@@ -45,6 +52,13 @@ enum class TConfigStatus : uint8_t {
   Deferred
 };
 
+enum class TConfigStoreState : uint8_t {
+  Empty = 0,
+  Ready,
+  Corrupt,
+  IoError
+};
+
 namespace fs {
 class File;
 }
@@ -61,14 +75,11 @@ class ConfigStore {
 
   TConfigStatus flush();
   bool dirty() const { return _dirty; }
+  TConfigStoreState state() const { return _state; }
 
  private:
-  static const size_t KEY_SIZE = 12;
-  static const size_t HEADER_SIZE = 16;
-  static const size_t RECORD_HEADER_SIZE = 20;
-
   struct Pending {
-    char key[KEY_SIZE];
+    char key[kStoreRecordKeyLen];
     uint16_t offset;
     uint16_t size;
     uint16_t version;
@@ -78,8 +89,7 @@ class ConfigStore {
 
   char _path[24];
   char _tmpPath[28];
-  bool _filePresent;
-  bool _fileValid;
+  TConfigStoreState _state;
   bool _dirty;
   uint32_t _lastFlush;
   uint8_t _pendingCount;
@@ -88,8 +98,12 @@ class ConfigStore {
   uint16_t _arenaUsed;
 
   Pending* findPending(const char* key);
-  bool readHeader(fs::File& file, uint16_t* recordCount, uint32_t* payloadSize);
-  bool validateRecords(fs::File& file, uint16_t recordCount, uint32_t payloadSize);
+  // Re-reads the store file and updates _state to Empty, Ready, Corrupt or
+  // IoError. Returns NotFound for Empty, Ok for Ready, Corrupt for Corrupt and
+  // IoError for IoError.
+  TConfigStatus loadFileState();
+  TConfigStatus readHeader(fs::File& file, uint16_t* recordCount, uint32_t* payloadSize);
+  TConfigStatus validateRecords(fs::File& file, uint16_t recordCount, uint32_t payloadSize);
   bool writeRecord(fs::File& file, const char* key, const void* data, size_t size,
                    uint16_t version);
 };

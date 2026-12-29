@@ -3,25 +3,15 @@
 #include "./diag/bootlog.h"
 #include "./diag/diag.h"
 #include "./device/device.h"
-#if VUESP_DISCOVERY
-#include "./discovery/discovery.h"
-#endif
 #include "./files/files.h"
 #include "./gpio/gpio.h"
+#include "./generated/moduleLifecycle.h"
 #include "./init/init.h"
-#if VUESP_SERIAL
-#include "./serial/serial.h"
-#endif
-#if VUESP_SCRIPT
-#include "./runner/bytecode/BytecodeService.h"
-#include "./runner/bytecode/ScriptProtocol.h"
-#include "./runner/runner.h"
-#endif
-#if VUESP_MODBUS
-#include "./modbus/modbus.h"
-#endif
 #include "./setup/serialSetup.h"
+#include "./system/RestartService.h"
 #include "./tasks/tasks.h"
+#include "./utils/log.h"
+#include "./utils/uptime.h"
 #include "./webserver/webserver.h"
 
 uint32_t id = (uint32_t)(ESP.getEfuseMac() >> 24);
@@ -43,42 +33,27 @@ void setup() {
 
 void setupFirst() {
   configStore.begin();
+  moduleFirstSetupBeforeDevice();
   setupFirstDevice();
   setupFirstGPIO();
-#if VUESP_MODBUS
-  setupFirstModbus();
-#endif
+  moduleFirstSetup();
 }
 
 void setupDelay() {
   infoFS.id = id;
   infoFS.board = DEF_BOARD;
-  char nameDevice[40];
-  snprintf(nameDevice, sizeof(nameDevice), "%s%02X", DEF_DEVICE_NAME, id);
-  strncpy(infoFS.name, nameDevice, sizeof(infoFS.name) - 1);
+  strncpy(infoFS.name, DEF_DEVICE_NAME, sizeof(infoFS.name) - 1);
   infoFS.name[sizeof(infoFS.name) - 1] = 0;
 
   getInfo(&infoFS);
   loadConfig(settings, id);
   initWiFi();
-  initEthernet();
   setupGPIO();
+  moduleSetupBeforeDevice();
   setupDevice();
-#if VUESP_MODBUS
-  setupModbus();
-#endif
-#if VUESP_SERIAL
-  setupSerial();
-#endif
+  moduleSetup();
   setupServer();
-#if VUESP_DISCOVERY
-  setupDiscovery();
-#endif
-#if VUESP_SCRIPT
-  setupRunner();
-  bytecodeService.begin();
-  scriptProtocol.begin();
-#endif
+  moduleSetupAfterServer();
 }
 
 void loop() {
@@ -95,47 +70,33 @@ void loop() {
   }
 
   if (isSetup) {
-#if VUESP_DISCOVERY
-    loopDiscovery(now);
-#endif
+    moduleLoopBeforeServer(now);
     loopServer(now);
     loopTask(now);
     loopGPIO(now);
     loopDevice(now);
-#if VUESP_MODBUS
-    loopModbus(now);
-#endif
-#if VUESP_SERIAL
-    loopSerial(now);
-#endif
+    moduleLoop(now);
     loopWiFi(now);
-#if VUESP_SCRIPT
-    bytecodeService.loop(now);
-    scriptProtocol.loop();
-#endif
+    moduleLoopAfterWifi(now);
     loopSerialSetup();
+    loopRestart(now);
   }
 
   if (configStore.dirty()) {
     const TConfigStatus status = configStore.flush();
     if (status != TConfigStatus::Ok && status != TConfigStatus::Deferred) {
 #if VUESP_LOG_LEVEL >= 1
-      Serial.printf("[config] flush: %d\n", (int)status);
+      VUESP_LOG(1, "[config] flush: %d\n", (int)status);
 #endif
     }
   }
 
-  if (now - lastTimeMain > 1000) {
-    lastTimeMain = now;
-    infoFS.uptime++;
-#if VUESP_SCRIPT
+  const uint32_t steps = elapsedSeconds(now, lastTimeMain);
+  if (steps) {
+    infoFS.uptime += steps;
     if (isSetup) {
-      const uint32_t seconds = (uint32_t)infoFS.uptime;
-      const int32_t hours = (int32_t)((seconds / 3600) % 24);
-      const int32_t minutes = (int32_t)((seconds / 60) % 60);
-      bytecodeService.vm().emitEvent("time", 2, hours, minutes);
+      moduleTimeEvent((uint32_t)infoFS.uptime);
     }
-#endif
   }
   diagLoopEnd();
 

@@ -4,9 +4,8 @@
 #include "../generated/vuespConfig.h"
 
 // Feature flags come from vuesp.config.yaml through the generated header.
-// A build flag such as -DVUESP_MODBUS=1 can still override the generated value.
-//
-// Sources of disabled features remain in the repository; the feature is either
-// excluded from the build or guarded by #if VUESP_*.
+// This project is ESP32-only (ESP32_Relay_X2_Modbus_V1.1): script, modbus,
+// discovery and dashboard are enabled; serial, ethernet, I2C, USB and SD are
+// not part of the firmware.
 
 #endif

@@ -4,18 +4,9 @@
 
 #include <stdio.h>
 
-using namespace vuesp::bytecode;
+#include "gen_common.h"
 
-static void printString(const char* value) {
-  putchar('"');
-  if (value) {
-    for (const char* p = value; *p; p++) {
-      if (*p == '"' || *p == '\\') putchar('\\');
-      putchar(*p);
-    }
-  }
-  putchar('"');
-}
+using namespace vuesp::bytecode;
 
 int main() {
   printf("{\"events\":[");
@@ -28,6 +19,7 @@ int main() {
     printString(event.args);
     printf(",\"description\":");
     printString(event.description);
+    printf(",\"dynamicArgs\":%s", event.dynamicArgs ? "true" : "false");
     putchar('}');
   }
   printf("],\"functions\":[");

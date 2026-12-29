@@ -5,6 +5,9 @@
 
 #include "./init/init.h"
 #include "./protocol/DeviceProtocol.h"
+#include "./protocol/structs.h"
+#include "./RemoteEvents.h"
+#include "./TextRpc.h"
 #include "./webserver/webserver.h"
 
 #define UDP_IP {255, 255, 255, 255}
@@ -13,6 +16,9 @@ void setupDiscovery();
 void loopDiscovery(uint32_t now);
 void commDiscovery();
 extern DeviceProtocol protocol;
+extern TextRpc textRpc;
+extern RemoteEventPublisher eventPublisher;
+extern RemoteEventSubscriber eventSubscriber;
 extern Discovery discovery;
 
 #endif

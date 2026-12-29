@@ -7,16 +7,14 @@ export const VUESP_CONFIG = {
     "name": "vuesp.relay-x2-modbus1-1",
     "board": "esp32",
     "buildProfile": "standard",
-    "firmwareVersion": "6.8.0",
+    "firmwareVersion": "7.2.0",
     "deviceName": "vuesp.relay-x2"
   },
   "features": {
     "dashboard": true,
     "discovery": true,
-    "ethernet": false,
     "modbus": true,
-    "script": true,
-    "serial": false
+    "script": true
   },
   "network": {
     "wifi": {
@@ -49,7 +47,6 @@ export const VUESP_CONFIG = {
       "password": ""
     },
     "ethernet": {
-      "enabled": false,
       "dhcp": true,
       "ip": [
         192,
@@ -90,6 +87,26 @@ export const VUESP_CONFIG = {
   "logging": {
     "level": 3
   },
+  "storage": {
+    "fs": true,
+    "sd": {
+      "enabled": false,
+      "bus": "spi",
+      "cs": 0,
+      "clk": 0,
+      "cmd": 0,
+      "d0": 0,
+      "frequency": 4000
+    }
+  },
+  "usb": {
+    "uartBridge": {
+      "tx": 17,
+      "rx": 18,
+      "en": 4,
+      "boot": 5
+    }
+  },
   "script": {
     "maxCodeBytes": 512,
     "cacheSlots": 6,
@@ -129,6 +146,7 @@ export const VUESP_CONFIG = {
           "value"
         ],
         "params": 2,
+        "dynamicArgs": false,
         "description": "button edge",
         "requires": null
       },
@@ -141,6 +159,7 @@ export const VUESP_CONFIG = {
           "count"
         ],
         "params": 3,
+        "dynamicArgs": false,
         "description": "button click",
         "requires": null
       },
@@ -152,6 +171,7 @@ export const VUESP_CONFIG = {
           "value"
         ],
         "params": 2,
+        "dynamicArgs": false,
         "description": "button long press",
         "requires": null
       },
@@ -163,6 +183,7 @@ export const VUESP_CONFIG = {
           "value"
         ],
         "params": 2,
+        "dynamicArgs": false,
         "description": "button hold repeat",
         "requires": null
       },
@@ -174,6 +195,7 @@ export const VUESP_CONFIG = {
           "minutes"
         ],
         "params": 2,
+        "dynamicArgs": false,
         "description": "uptime clock",
         "requires": null
       },
@@ -186,7 +208,17 @@ export const VUESP_CONFIG = {
           "size"
         ],
         "params": 3,
+        "dynamicArgs": false,
         "description": "UDP packet",
+        "requires": null
+      },
+      {
+        "id": 30,
+        "name": "remote",
+        "args": [],
+        "params": 0,
+        "dynamicArgs": true,
+        "description": "remote event from peer",
         "requires": null
       },
       {
@@ -198,6 +230,7 @@ export const VUESP_CONFIG = {
           "fc"
         ],
         "params": 3,
+        "dynamicArgs": false,
         "description": "bank read / master poll update",
         "requires": null
       },
@@ -210,6 +243,7 @@ export const VUESP_CONFIG = {
           "fc"
         ],
         "params": 3,
+        "dynamicArgs": false,
         "description": "bank write / master write ack",
         "requires": null
       },
@@ -221,6 +255,7 @@ export const VUESP_CONFIG = {
           "error"
         ],
         "params": 2,
+        "dynamicArgs": false,
         "description": "master poll or write failure",
         "requires": null
       }
@@ -263,12 +298,39 @@ export const VUESP_CONFIG = {
         "requires": null
       },
       {
+        "id": 3,
+        "name": "subscribe",
+        "minArgs": 2,
+        "maxArgs": 3,
+        "ret": "int",
+        "description": "subscribe to peer event",
+        "requires": null
+      },
+      {
+        "id": 4,
+        "name": "unsubscribe",
+        "minArgs": 1,
+        "maxArgs": 2,
+        "ret": "int",
+        "description": "unsubscribe from peer event",
+        "requires": null
+      },
+      {
+        "id": 5,
+        "name": "emit",
+        "minArgs": 2,
+        "maxArgs": 2,
+        "ret": "int",
+        "description": "publish typed event",
+        "requires": null
+      },
+      {
         "id": 8,
-        "name": "udpData",
+        "name": "getData",
         "minArgs": 1,
         "maxArgs": 1,
         "ret": "any",
-        "description": "read UDP payload",
+        "description": "read event payload",
         "requires": null
       },
       {
@@ -360,11 +422,6 @@ export const VUESP_CONFIG = {
         "path": "/dashboard/"
       },
       {
-        "name": "menu.script",
-        "icon": "script",
-        "path": "/script/"
-      },
-      {
         "name": "menu.settings",
         "icon": "settings",
         "path": "/device/settings/"
@@ -373,6 +430,11 @@ export const VUESP_CONFIG = {
         "name": "menu.fs",
         "icon": "storage",
         "path": "/device/storage/"
+      },
+      {
+        "name": "menu.script",
+        "icon": "script",
+        "path": "/script/"
       },
       {
         "name": "GPIO",
@@ -389,5 +451,6 @@ export const VUESP_CONFIG = {
 } as const;
 
 export const VUESP_FEATURES = VUESP_CONFIG.features;
+export const VUESP_STORAGE = VUESP_CONFIG.storage;
 export const VUESP_PAGES = VUESP_CONFIG.web.pages;
 export const VUESP_MENU = VUESP_CONFIG.web.menu;

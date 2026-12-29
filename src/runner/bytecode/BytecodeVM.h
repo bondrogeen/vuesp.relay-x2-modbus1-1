@@ -3,11 +3,14 @@
 
 #include <stdint.h>
 
+#include <functional>
+
 #include "../runnerTypes.h"
 #include "./BytecodeCapabilities.h"
 #include "./BytecodeFormat.h"
 #include "./BytecodeVerifier.h"
 #include "./Opcode.h"
+#include "./VariablePool.h"
 
 namespace vuesp {
 namespace bytecode {
@@ -59,6 +62,10 @@ class BytecodeVM {
   void setStateChangeProvider(StateChangeProvider provider);
   void setCompleteCallback(ScriptCompleteCallback callback);
   void setScriptResolver(ScriptResolver resolver, void* userData = nullptr);
+  using EventObserver = std::function<void(const char* name, uint8_t paramCount,
+                                           const int32_t* params)>;
+  // Observes events emitted by name, independently of local script handlers.
+  void setEventObserver(EventObserver observer);
   void reportError(VmError error, uint8_t scriptId, uint16_t pc) {
     setError(error, scriptId, pc);
   }
@@ -76,8 +83,16 @@ class BytecodeVM {
 
   bool emitEvent(uint8_t eventId, uint8_t paramCount, const int32_t* params);
   bool emitEvent(const char* eventName, uint8_t paramCount, ...);
+  bool emitEventByName(const char* eventName, uint8_t paramCount,
+                       const int32_t* params);
+  // Dispatches an incoming remote event to handlers with eventId == remote,
+  // nameConst == name and peerId == peerId. Params are the event arguments
+  // (no peer prefix) and are copied into the handler context.
+  bool emitRemoteEvent(uint32_t peerId, const char* name, uint8_t paramCount,
+                       const int32_t* params);
   bool hasEventHandler(uint8_t eventId) const;
   bool hasActiveEventHandler(uint8_t eventId) const;
+  bool hasActiveRemoteEventHandler(uint32_t peerId, const char* name) const;
 
   uint8_t activeContexts() const;
   uint8_t scriptCount() const;
@@ -97,7 +112,7 @@ class BytecodeVM {
   uint16_t lastErrorPc() const { return _lastErrorPc; }
 
  private:
-  static constexpr uint16_t kVarPoolNone = 0xFFFF;
+  static constexpr uint16_t kVarPoolNone = VariablePool::kNone;
 
   struct ScriptVars {
     uint16_t offset;
@@ -151,7 +166,7 @@ class BytecodeVM {
   Context _contexts[kMaxContexts];
   Value _stack[kStackSize];
   uint64_t _stackUsed;
-  alignas(8) uint8_t _varPool[VBC_VAR_POOL_BYTES];
+  VariablePool _varPool;
   const ScriptVars* _lastVars;
   char _scratch[kScratchBytes];
   uint16_t _scratchUsed;
@@ -165,6 +180,7 @@ class BytecodeVM {
   ScriptCompleteCallback _completeCallback;
   ScriptResolver _scriptResolver;
   void* _scriptResolverData;
+  EventObserver _eventObserver;
 
   VmError _lastError;
   uint8_t _lastErrorScript;
@@ -174,6 +190,7 @@ class BytecodeVM {
   void logError(const char* message);
 
   int8_t findScriptIndex(uint8_t id) const;
+  bool findRemoteEventId(uint8_t& id) const;
   int8_t findFreeContext() const;
   int8_t allocateStack(uint16_t size);
   void releaseStack(uint16_t base, uint16_t size);
@@ -199,6 +216,7 @@ class BytecodeVM {
   uint32_t valueToUint(const Value& value) const;
   float valueToFloat(const Value& value) const;
 
+  bool hasScratchReferences() const;
   void resetScratch();
   char* allocScratch(uint16_t len);
   bool valueToString(const Value& value, const char*& data, uint16_t& len);
@@ -207,9 +225,6 @@ class BytecodeVM {
   bool readVar(Context& ctx, uint8_t varid, Value& out);
   bool writeVar(Context& ctx, uint8_t varid, const Value& value);
 
-  void varPoolReset();
-  uint16_t varPoolAlloc(uint16_t payload);
-  void varPoolFree(uint16_t offset);
   bool scanVars(const ContainerView& view, ScriptVars& vars) const;
   uint16_t varPayloadSize(const ScriptVars& vars) const;
   bool allocVars(ScriptVars& vars);

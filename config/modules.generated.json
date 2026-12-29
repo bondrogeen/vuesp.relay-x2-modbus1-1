@@ -48,34 +48,25 @@
           "exclude": [
             "discovery/*"
           ]
+        },
+        "lifecycle": {
+          "order": 60,
+          "include": "src/discovery/discovery.h",
+          "setup": {
+            "call": "setupDiscovery",
+            "stage": "setup-after-server"
+          },
+          "loop": {
+            "call": "loopDiscovery",
+            "stage": "loop-before-server"
+          }
+        },
+        "protocol": {
+          "file": "src/discovery/protocol/structs.h",
+          "structs": [
+            "Discovery"
+          ]
         }
-      },
-      "web": {}
-    },
-    {
-      "id": "ethernet",
-      "label": {
-        "ru": "Ethernet",
-        "en": "Ethernet"
-      },
-      "description": {
-        "ru": "Проводная сеть через LAN8720 и настройки PHY.",
-        "en": "Wired network over LAN8720 with PHY settings."
-      },
-      "category": "network",
-      "default": false,
-      "removable": true,
-      "requires": {
-        "board": [
-          "esp32",
-          "pico32"
-        ]
-      },
-      "conflicts": {},
-      "firmware": {
-        "files": [
-          "src/init"
-        ]
       },
       "web": {}
     },
@@ -96,7 +87,8 @@
         "board": [
           "esp32",
           "pico32",
-          "esp32-c3-devkitm-1"
+          "esp32-c3-devkitm-1",
+          "esp32-s3"
         ]
       },
       "conflicts": {},
@@ -109,8 +101,23 @@
             "modbus/*"
           ]
         },
-        "defines": {
-          "VUESP_MODBUS": 1
+        "lifecycle": {
+          "order": 30,
+          "include": "src/modbus/modbus.h",
+          "first": "setupFirstModbus",
+          "setup": "setupModbus",
+          "loop": "loopModbus"
+        },
+        "protocol": {
+          "file": "src/modbus/protocol.h",
+          "structs": [
+            "ModbusDevice",
+            "ModbusPoint",
+            "ModbusProfile",
+            "ModbusBank",
+            "ModbusRaw",
+            "Modbus"
+          ]
         }
       },
       "web": {
@@ -145,6 +152,27 @@
           "exclude": [
             "runner/*"
           ]
+        },
+        "lifecycle": {
+          "order": 70,
+          "include": "src/runner/runner.h",
+          "setup": {
+            "call": "setupScript",
+            "stage": "setup-after-server"
+          },
+          "loop": {
+            "call": "loopScript",
+            "stage": "loop-after-wifi"
+          },
+          "time": "emitScriptTimeEvent"
+        },
+        "protocol": {
+          "file": "src/runner/protocol.h",
+          "structs": [
+            "ScriptCmd",
+            "ScriptStatus",
+            "Vars"
+          ]
         }
       },
       "web": {
@@ -154,45 +182,6 @@
         "locales": [
           "script",
           "scriptStudio"
-        ]
-      }
-    },
-    {
-      "id": "serial",
-      "label": {
-        "ru": "Serial console",
-        "en": "Serial console"
-      },
-      "description": {
-        "ru": "Последовательная консоль UART2 с настройками и обменом по WebSocket.",
-        "en": "UART2 serial console with settings and WebSocket transport."
-      },
-      "category": "integration",
-      "default": false,
-      "removable": true,
-      "requires": {
-        "board": [
-          "esp32",
-          "pico32"
-        ]
-      },
-      "conflicts": {},
-      "firmware": {
-        "files": [
-          "src/serial"
-        ],
-        "srcFilter": {
-          "exclude": [
-            "serial/*"
-          ]
-        }
-      },
-      "web": {
-        "servicePages": [
-          "serial"
-        ],
-        "locales": [
-          "serial"
         ]
       }
     }

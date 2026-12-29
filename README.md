@@ -2,7 +2,7 @@
 
 ![Плата ESP32_Relay_X2_Modbus_V1.1](github/images/relay-x2-modbus/front.png)
 
-**Коротко:** `vuesp.relay-x2-modbus1-1` — прошивка Vuesp **6.8.0** для платы **LC Technology ESP32_Relay_X2_Modbus_V1.1** на ESP32. Два реле, два оптоизолированных входа, RS485 и локальный веб-интерфейс. Modbus RTU работает в обоих режимах: **slave** с универсальным банком регистров и **master** с профилем внешних устройств.
+**Коротко:** `vuesp.relay-x2-modbus1-1` — прошивка Vuesp **7.2.0** для платы **LC Technology ESP32_Relay_X2_Modbus_V1.1** на ESP32. Два реле, два оптоизолированных входа, RS485 и локальный веб-интерфейс. Modbus RTU работает в обоих режимах: **slave** с универсальным банком регистров и **master** с профилем внешних устройств.
 
 ## Особенности
 
@@ -11,8 +11,8 @@
 - Свободные пады: `G5`, `RX2`, `TX2`, `G21`, `G22`, `G23` (GPIO5/16/17/21/22/23).
 - RS485: `GPIO19` TX, `GPIO18` RX, `GPIO32` DE — Modbus RTU **slave и master**.
 - Веб-интерфейс: dashboard с реле, входами и падами, GPIO, Modbus, файлы, настройки, OTA.
-- ScriptRunner: `relay()`, `input()`, `mbRead()`, `mbWrite()`, `mbWritable()`, `mbQuality()`.
-- События: `btn`, `btn_c`, `btn_l`, `btn_r`, `time`, `udp`, `modbus_read`, `modbus_write`, `modbus_error`.
+- ScriptRunner: `relay()`, `input()`, `mbRead()`, `mbWrite()`, `mbWritable()`, `mbQuality()`, `getData()`, `emit()`.
+- События: `btn`, `btn_c`, `btn_l`, `btn_r`, `time`, `udp`, `remote`, `modbus_read`, `modbus_write`, `modbus_error`.
 
 ## Документация
 
@@ -31,15 +31,16 @@
 
 - PlatformIO env: `esp32` (`esp32dev`, `espressif32@7.0.1`).
 - Прошивка ESP32-only.
-- Конфигурация проекта: `vuesp.config.yaml`, карта Modbus: `config/modbus/map.yaml`.
-- Web UI: `vue/`, Vue 3.5 + Vite 6 + `vuesp-components@6.2.6`.
-- Файловая система: LittleFS, веб-сборка попадает в `data/www`.
+- Конфигурация проекта: `vuesp.config.yaml`, модули: `config/modules/`, карта платы: `config/boards/esp32.yaml`, карта Modbus: `config/modbus/map.yaml`.
+- Web UI: `vue/`, Vue 3.5 + Vite 6 + `vuesp-components@7.1.4`.
+- Файловая система: LittleFS, веб-сборка попадает в `data/www`, стартовые скрипты — в `data/scripts/*.bc`.
 
 ## Сборка
 
 ```bash
 cd vue
 npm ci
+npm run check
 npm run build-web
 ```
 

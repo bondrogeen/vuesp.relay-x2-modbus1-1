@@ -6,6 +6,7 @@
 #include "../tasks/tasks.h"
 #include "../webserver/webserver.h"
 #include "./modbus.h"
+#include "./modbus_codec.h"
 #include "./modbus_master.h"
 #include "./profile.h"
 
@@ -141,7 +142,7 @@ static void handleCommand() {
   }
 
   masterAbort();
-  while (Serial1.available() > 0) Serial1.read();
+  modbusUartDrain();
   startRaw(MODBUS_RAW_OK);
 }
 
@@ -169,7 +170,7 @@ static void processResponse() {
   if (responseLen < 4) return finishRaw(MODBUS_RAW_INVALID);
 
   const uint16_t crc = (uint16_t)((response[responseLen - 1] << 8) | response[responseLen - 2]);
-  if (modbusCrc16(response, responseLen - 2) != crc) return finishRaw(MODBUS_RAW_CRC);
+  if (mbCrc16(response, responseLen - 2) != crc) return finishRaw(MODBUS_RAW_CRC);
   if (response[1] & 0x80) return finishRaw(MODBUS_RAW_EXCEPTION);
 
   finishRaw(MODBUS_RAW_OK);
@@ -191,13 +192,13 @@ void loopRaw(uint32_t now) {
   if (pendingStart) {
     // Let the response of the aborted master request finish and the bus go
     // quiet, otherwise it collides with the test frame.
-    while (Serial1.available() > 0) {
-      Serial1.read();
+    while (modbusUartAvailable() > 0) {
+      modbusUartRead();
       lastByte = now;
     }
 
     if ((int32_t)(now - startAt) >= 0 && (uint32_t)(now - lastByte) >= 20) {
-      while (Serial1.available() > 0) Serial1.read();
+      modbusUartDrain();
       pendingStart = false;
       sentAt = now;
       modbusTransmit(request, requestLen);
@@ -207,8 +208,8 @@ void loopRaw(uint32_t now) {
 
   if (!waiting) return;
 
-  while (responseLen < sizeof(response) && Serial1.available() > 0) {
-    const int value = Serial1.read();
+  while (responseLen < sizeof(response) && modbusUartAvailable() > 0) {
+    const int value = modbusUartRead();
     if (value < 0) break;
     response[responseLen++] = (uint8_t)value;
     lastByte = now;

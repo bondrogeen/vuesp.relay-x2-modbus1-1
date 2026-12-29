@@ -1,9 +1,6 @@
 #ifndef DEVICE_H
 #define DEVICE_H
 
-#include <Wire.h>
-
-#include "../libs/UnixTime.h"
 #include "./gpio/gpio.h"
 
 // ESP32_Relay_X2_Modbus_V1.1

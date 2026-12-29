@@ -28,6 +28,8 @@ enum key : uint8_t {
   KEY_SCRIPTSTATUS = 19,
   KEY_SERIALPORT = 20,
   KEY_MODBUSBANK = 21,
+  KEY_I2C = 22,
+  KEY_VARS = 23,
   KEY_END
 };
 
@@ -40,6 +42,7 @@ enum cmd : uint8_t {
   CMD_RESTORE = 5,
   CMD_READ = 6,
   CMD_WRITE = 7,
+  CMD_SCAN = 8,
   CMD_SAVE = 254,
   CMD_END
 };
@@ -50,7 +53,6 @@ enum scriptAct : uint8_t {
   SCRIPTACT_STOP = 2,
   SCRIPTACT_STOP_ALL = 3,
   SCRIPTACT_REMOVE = 4,
-  SCRIPTACT_SAVE = 5,
   SCRIPTACT_END
 };
 
@@ -73,9 +75,6 @@ enum scriptState : uint8_t {
   SCRIPT_STATE_ERROR = 0x04,
   SCRIPT_STATE_BOOT = 0x08
 };
-
-// Firmware-only flag: the web triggers a run with the HTTP query run=1.
-#define SCRIPT_FLAG_RUN 0x01
 
 enum portMode : uint16_t {
   PORT_NONE = 0,
@@ -121,8 +120,6 @@ struct Settings {
   char authLogin[12];
   char authPass[12];
 
-  // Ethernet settings stay in the struct even when features.ethernet is off:
-  // the binary layout must match between firmware and web builds.
   uint8_t ethEnabled;
   uint8_t ethDhcp;
   uint8_t ethIp[4];
@@ -213,9 +210,12 @@ struct Port {
   uint8_t command;
   uint8_t isPressed;
   uint8_t count;
-  uint8_t empty;
+  uint8_t debounce; // 1 = debounce enabled, 0 = disabled
   uint16_t valueOld;
   uint32_t pressStart;
+  uint8_t role;
+  uint8_t channel;
+  uint8_t owner;
 };
 
 struct Message {
@@ -247,16 +247,6 @@ struct Buffer {
   uint16_t count;
   int8_t data[256];
 };
-struct Discovery {
-  uint8_t key;
-  uint8_t command;
-  uint8_t status;
-  uint8_t empty;
-  uint32_t id;
-  uint32_t ip;
-  uint32_t lastSeen;
-};
-
 struct Device {
   uint8_t key;
   uint8_t command;
@@ -266,132 +256,7 @@ struct Device {
   char message[32];
 };
 
-struct SerialPort {
-  uint8_t key;
-  uint8_t command;
-  uint8_t status;
-  uint8_t enabled;
-  uint32_t baud;
-  uint8_t dataBits;
-  uint8_t parity;
-  uint8_t stopBits;
-  uint8_t flags;
-  uint32_t rxCount;
-  uint32_t txCount;
-  uint16_t rxLen;
-  uint16_t txLen;
-  uint8_t rx[128];
-  uint8_t tx[128];
-};
-
-struct ModbusDevice {
-  char id[12];
-  char name[20];
-  uint8_t address;
-  uint8_t enabled;
-  uint16_t interval;
-  uint16_t timeout;
-  uint8_t retries;
-};
-
-struct ModbusPoint {
-  uint8_t device;
-  char id[12];
-  char name[20];
-  uint8_t fc;
-  uint16_t address;
-  uint16_t local;
-  uint8_t type;
-  uint8_t flags;
-  uint8_t registers;
-  uint8_t decimals;
-  float scale;
-  float offset;
-  char unit[8];
-};
-
-struct ModbusProfile {
-  uint8_t key;
-  uint8_t command;
-  uint16_t version;
-  uint8_t deviceCount;
-  uint8_t pointCount;
-  uint8_t reserved[2];
-  ModbusDevice devices[MODBUS_DEVICES_MAX];
-  ModbusPoint points[MODBUS_POINTS_MAX];
-};
-
-struct ModbusBank {
-  uint8_t key;
-  uint8_t command;
-  uint16_t start;
-  uint8_t count;
-  uint8_t quality;
-  uint16_t cells[16];
-};
-
-struct ModbusRaw {
-  uint8_t key;
-  uint8_t command;
-  uint8_t slave;
-  uint8_t function;
-  uint16_t address;
-  uint8_t length;
-  uint8_t autoCrc;
-  uint8_t request[64];
-  uint8_t requestLen;
-  uint8_t response[64];
-  uint8_t responseLen;
-  uint8_t status;
-  uint8_t reserved;
-  uint32_t elapsed;
-};
-
-struct Modbus {
-  uint8_t key;
-  uint8_t command;
-  uint8_t role;  // 0 off, 1 slave, 2 master
-  uint8_t address;
-  uint32_t baud;
-  uint8_t dataBits;
-  uint8_t parity;
-  uint8_t stopBits;
-  uint8_t txPin;
-  uint8_t rxPin;
-  int8_t dePin;
-  uint8_t status;  // 0 off, 1 listening/polling, 2 error
-  uint8_t lastFunction;
-  uint8_t lastAddress;
-  uint8_t lastError;
-  uint32_t requests;
-  uint32_t errors;
-  uint8_t point;
-  uint8_t ok;
-  uint8_t pad[2];
-  double value;
-  char text[16];
-};
-
-// vuesp-struct matches KEY_SCRIPTCMD to the struct name case-insensitively,
-// so this type must stay "ScriptCmd" (not ScriptCommand).
-struct ScriptCmd {
-  uint8_t key;
-  uint8_t action;
-  uint8_t flags;
-  uint16_t requestId;
-  char name[16];
-};
-
-struct ScriptStatus {
-  uint8_t key;
-  uint8_t result;
-  uint8_t state;
-  uint8_t packError;
-  uint16_t requestId;
-  uint8_t error;
-  uint16_t errorPc;
-  char name[16];
-};
+#include "generated/protocol.modules.h"
 
 #pragma pack(pop)
 

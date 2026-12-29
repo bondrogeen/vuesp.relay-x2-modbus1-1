@@ -2,7 +2,7 @@
 
 ![Плата ESP32_Relay_X2_Modbus_V1.1](github/images/relay-x2-modbus/front.png)
 
-**Коротко:** `vuesp.relay-x2-modbus1-1` — прошивка Vuesp **6.8.0** для платы **LC Technology ESP32_Relay_X2_Modbus_V1.1** на ESP32. Два реле, два оптоизолированных входа, RS485 и локальный веб-интерфейс. Modbus RTU slave и master, универсальный банк регистров и профиль внешних устройств для dashboard и скриптов.
+**Коротко:** `vuesp.relay-x2-modbus1-1` — прошивка Vuesp **7.2.0** для платы **LC Technology ESP32_Relay_X2_Modbus_V1.1** на ESP32. Два реле, два оптоизолированных входа, RS485 и локальный веб-интерфейс. Modbus RTU slave и master, универсальный банк регистров и профиль внешних устройств для dashboard и скриптов.
 
 
 
@@ -64,7 +64,7 @@
 | 22 | Пад `G22` | свободный |
 | 23 | Пад `G23` | свободный |
 
-Свободные пады по умолчанию подняты в `INPUT_PULLUP` с прерыванием `CHANGE` и доступны для настройки на странице **GPIO**. Реле и входы зафиксированы и на этой странице отключены от редактирования.
+Свободные пады по умолчанию подняты в `INPUT_PULLUP` с прерыванием `CHANGE` и доступны для настройки на странице **GPIO**. Реле и входы зафиксированы и на этой странице отключены от редактирования. Пины RS485 (`18/19/32`) назначаются общему UART-каналу Modbus из `config/modbus/map.yaml` при первом старте и отображаются в GPIO как служебные.
 
 ## Схема подключения
 
@@ -87,13 +87,13 @@
 
 ## Как устроен проект
 
-Конфигурация проекта — один файл `vuesp.config.yaml`: плата, функции/события скриптов, сеть, меню и dashboard. Из него генерируются `src/generated/*` и `vue/src/generated/*`.
+Конфигурация проекта — `vuesp.config.yaml` (плата, модули, функции/события скриптов, сеть, меню и dashboard), модули — `config/modules/`, карта платы — `config/boards/esp32.yaml`. Генератор `scripts/generators/config/` и `npm run config` обновляют `src/generated/*`, `vue/src/generated/*`, `config/project.resolved.json` и `platformio.generated.ini`; `npm run board-pins` — `src/generated/boardPins.h`, `vue/src/generated/boardPins.ts` и `github/docs/boards/pins.md`.
 
 - `config/modbus/map.yaml` — роль по умолчанию, пины RS485, coils/discretes, системные регистры и банк;
-- `src/gpio/gpio.cpp` — фиксированный список портов платы: реле, входы, свободные пады;
+- `src/gpio/gpioPorts.cpp` — фиксированная таблица портов платы (реле, входы, пады и RS485 RX/TX/DE как сервисные пины); логика разделена на `gpioAssign.cpp` (назначение UART-канала Modbus), `gpioValues.cpp`, `gpioInterrupt.cpp`;
 - `src/device/device.cpp` — функции ScriptRunner `relay()` и `input()`;
-- `src/device/modbusBoard.cpp` — связка Modbus с реле и входами;
-- `src/modbus/` — Modbus RTU slave, master-опрос, профиль `/tmp/modbus.bin`, банк регистров;
+- `src/device/modbusBoard.cpp` — связка Modbus с реле и входами; `src/device/device.cpp` — `relay()`/`input()` и общие `$vars`;
+- `src/modbus/` — Modbus RTU slave, master-опрос, профиль `/tmp/modbus.bin`, банк регистров; `src/system/RestartService.cpp` — отложенная перезагрузка с догрузкой ConfigStore;
 - `vue/json/dashboard.json` — плитки двух реле, двух входов и свободных падов.
 
 ## Dashboard
@@ -123,7 +123,8 @@
 | `mbQuality(addr)` | адрес | `0` = OK, иначе качество точки (master) |
 | `fade(gpio, value, time)` | gpio, значение, время | плавно изменить выход |
 | `ds(id)`, `dsCount()` | id / — | Dallas на свободных падах |
-| `udp(peer, value)`, `udpData(type)` | — | UDP-обмен |
+| `udp(peer, value)`, `getData(type)` | — | UDP/удалённый обмен: `getData` читает payload события |
+| `emit(name, value)`, `subscribe(peer, name)`, `unsubscribe(peer)` | — | удалённые типизированные события |
 
 Типы банка задаются числами через `DEF_MB_*`:
 
@@ -133,7 +134,7 @@
 - `DEF_MB_BOOL`, `DEF_MB_BIT` — 1 регистр;
 - `DEF_MB_STR`, `DEF_MB_RAW` — явный `count`.
 
-События: `btn`, `btn_c`, `btn_l`, `btn_r` (входы и пады), `time`, `udp`, `modbus_read`, `modbus_write`, `modbus_error`.
+События: `btn`, `btn_c`, `btn_l`, `btn_r` (входы и пады), `time`, `udp`, `remote`, `modbus_read`, `modbus_write`, `modbus_error`.
 
 Пример: реле 1 повторяет вход 1.
 

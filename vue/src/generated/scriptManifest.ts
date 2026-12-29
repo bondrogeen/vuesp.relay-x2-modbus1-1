@@ -2,15 +2,16 @@
 // Run: node scripts/generators/script-manifest.mjs
 
 export const SCRIPT_EVENTS = [
-  { id: 1, name: 'btn', params: 2, args: ['gpio', 'value'], description: 'button edge' },
-  { id: 2, name: 'btn_c', params: 3, args: ['gpio', 'value', 'count'], description: 'button click' },
-  { id: 3, name: 'btn_l', params: 2, args: ['gpio', 'value'], description: 'button long press' },
-  { id: 4, name: 'btn_r', params: 2, args: ['gpio', 'value'], description: 'button hold repeat' },
-  { id: 6, name: 'time', params: 2, args: ['hours', 'minutes'], description: 'uptime clock' },
-  { id: 10, name: 'udp', params: 3, args: ['peer', 'type', 'size'], description: 'UDP packet' },
-  { id: 20, name: 'modbus_read', params: 3, args: ['address', 'count', 'fc'], description: 'bank read / master poll update' },
-  { id: 21, name: 'modbus_write', params: 3, args: ['address', 'count', 'fc'], description: 'bank write / master write ack' },
-  { id: 22, name: 'modbus_error', params: 2, args: ['address', 'error'], description: 'master poll or write failure' },
+  { id: 1, name: 'btn', params: 2, args: ['gpio', 'value'], description: 'button edge', dynamicArgs: false },
+  { id: 2, name: 'btn_c', params: 3, args: ['gpio', 'value', 'count'], description: 'button click', dynamicArgs: false },
+  { id: 3, name: 'btn_l', params: 2, args: ['gpio', 'value'], description: 'button long press', dynamicArgs: false },
+  { id: 4, name: 'btn_r', params: 2, args: ['gpio', 'value'], description: 'button hold repeat', dynamicArgs: false },
+  { id: 6, name: 'time', params: 2, args: ['hours', 'minutes'], description: 'uptime clock', dynamicArgs: false },
+  { id: 10, name: 'udp', params: 3, args: ['peer', 'type', 'size'], description: 'UDP packet', dynamicArgs: false },
+  { id: 30, name: 'remote', params: 0, args: [], description: 'remote event from peer', dynamicArgs: true },
+  { id: 20, name: 'modbus_read', params: 3, args: ['address', 'count', 'fc'], description: 'bank read / master poll update', dynamicArgs: false },
+  { id: 21, name: 'modbus_write', params: 3, args: ['address', 'count', 'fc'], description: 'bank write / master write ack', dynamicArgs: false },
+  { id: 22, name: 'modbus_error', params: 2, args: ['address', 'error'], description: 'master poll or write failure', dynamicArgs: false },
 ] as const;
 
 export const SCRIPT_EVENT_ARG_NAMES: Readonly<Record<string, readonly string[]>> = {
@@ -20,6 +21,7 @@ export const SCRIPT_EVENT_ARG_NAMES: Readonly<Record<string, readonly string[]>>
   btn_r: ['gpio', 'value'],
   time: ['hours', 'minutes'],
   udp: ['peer', 'type', 'size'],
+  remote: [],
   modbus_read: ['address', 'count', 'fc'],
   modbus_write: ['address', 'count', 'fc'],
   modbus_error: ['address', 'error'],
@@ -30,7 +32,10 @@ export const SCRIPT_FUNCTIONS = [
   { id: 7, name: 'relay', min: 1, max: 2, ret: 'uint', description: 'read/write relay 1–2' },
   { id: 1, name: 'fade', min: 3, max: 3, ret: 'int', description: 'PWM fade' },
   { id: 2, name: 'udp', min: 2, max: 2, ret: 'int', description: 'send UDP data' },
-  { id: 8, name: 'udpData', min: 1, max: 1, ret: 'any', description: 'read UDP payload' },
+  { id: 3, name: 'subscribe', min: 2, max: 3, ret: 'int', description: 'subscribe to peer event' },
+  { id: 4, name: 'unsubscribe', min: 1, max: 2, ret: 'int', description: 'unsubscribe from peer event' },
+  { id: 5, name: 'emit', min: 2, max: 2, ret: 'int', description: 'publish typed event' },
+  { id: 8, name: 'getData', min: 1, max: 1, ret: 'any', description: 'read event payload' },
   { id: 14, name: 'ds', min: 1, max: 1, ret: 'float', description: 'Dallas temperature' },
   { id: 15, name: 'dsCount', min: 0, max: 0, ret: 'uint', description: 'Dallas sensor count' },
   { id: 9, name: 'mbRead', min: 2, max: 3, ret: 'any', description: 'read bank or system register' },

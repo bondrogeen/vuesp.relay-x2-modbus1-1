@@ -13,8 +13,8 @@
 
 #include "../../const/protocol.h"
 #include "../../data/DataRegistry.h"
-#include "./BytecodePack.h"
 #include "./BytecodeVM.h"
+#include "./ScriptFiles.h"
 
 static_assert(VBC_CACHE_SLOTS >= 1 && VBC_CACHE_SLOTS <= 15,
               "VBC_CACHE_SLOTS must be between 1 and 15");
@@ -29,9 +29,8 @@ class BytecodeService {
   void loop(uint32_t now);
   vuesp::bytecode::BytecodeVM& vm() { return _vm; }
 
-  bool saveScript(const char* name, const uint8_t* data, uint16_t len);
   uint8_t saveScriptFromFile(const char* name, const char* path, bool runAfter);
-  bool removeScript(const char* name);
+  uint8_t removeScript(const char* name);
   bool runScript(const char* name);
   bool stopScript(const char* name);
   void stopAll();
@@ -40,23 +39,23 @@ class BytecodeService {
   uint8_t savedCount() const;
   uint8_t scriptState(const char* name) const;
   uint8_t scriptStateByIndex(uint8_t index) const;
-  bool scriptName(uint8_t id, char name[vuesp::bytecode::kPackNameLen + 1]) const;
-  uint8_t packErrorCode() const;
+  bool scriptName(uint8_t id,
+                  char name[vuesp::bytecode::kMaxScriptNameLen]) const;
   uint8_t lastErrorCode() const;
   uint16_t lastErrorPc() const;
 
   bool addData(const char* name, void* base, const DataField* fields, uint8_t count);
   void clearData();
 
-  String capabilitiesJson() const;
-  String listJson() const;
+  // Both documents are formatted into fixed static buffers (F9: no String
+  // growth on the heap). The pointer is valid until the same method is called
+  // again and is copied synchronously by the web response; nullptr means the
+  // generated limits outgrew the buffer and the caller must answer an error.
+  const char* capabilitiesJson() const;
+  const char* listJson() const;
 
  private:
   static constexpr uint8_t kCacheSlots = VBC_CACHE_SLOTS;
-  static constexpr uint16_t kTocBufferSize =
-      vuesp::bytecode::kPackHeaderSize +
-      (uint16_t)vuesp::bytecode::kPackMaxEntries *
-          vuesp::bytecode::kPackEntrySize;
 
   struct Slot {
     bool used;
@@ -65,30 +64,11 @@ class BytecodeService {
     uint8_t data[vuesp::bytecode::kMaxCodeBytes];
   };
 
-  struct ScriptRef {
-    bool used;
-    uint8_t id;
-    uint8_t name[vuesp::bytecode::kPackNameLen];
-  };
-
   vuesp::bytecode::BytecodeVM _vm;
   DataRegistry _data;
+  vuesp::bytecode::ScriptFiles _files;
   Slot _slots[kCacheSlots];
-  ScriptRef _refs[vuesp::bytecode::kPackMaxEntries];
 
-  uint8_t _toc[kTocBufferSize];
-  uint16_t _tocLen;
-  vuesp::bytecode::PackView _packView;
-  uint8_t _packCount;
-  bool _packValid;
-  vuesp::bytecode::PackError _packError;
-
-  bool loadToc();
-  bool savePack(const uint8_t name[vuesp::bytecode::kPackNameLen],
-                const uint8_t* data, uint16_t len);
-  bool removePackEntry(uint16_t index, uint8_t removedId);
-  bool readBlob(uint16_t index, uint8_t* buffer, uint16_t maxLen, uint16_t& len,
-                vuesp::bytecode::VmError& error);
   bool resolveScript(const char* name, uint8_t& id, const uint8_t*& data,
                      uint16_t& size, vuesp::bytecode::VmError& error);
   static bool resolveThunk(void* userData, const char* name, uint8_t& id,
@@ -97,14 +77,10 @@ class BytecodeService {
   static bool dataThunk(const char* id, DataKind kind, DataValue& value, bool write,
                         void* userData);
 
-  void rebuildRefs();
   int8_t findSlot(uint8_t id) const;
   int8_t findFreeSlot() const;
-  int8_t loadEntryToSlot(uint16_t index, uint8_t id,
+  int8_t loadEntryToSlot(uint8_t index, uint8_t id,
                          vuesp::bytecode::VmError& error);
-  int8_t findRef(const char* name) const;
-  int8_t findRefByKey(const uint8_t name[vuesp::bytecode::kPackNameLen]) const;
-  int8_t findRefById(uint8_t id) const;
 };
 
 extern BytecodeService bytecodeService;

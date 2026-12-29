@@ -1,6 +1,3 @@
 {
-  "drop": [
-    "serial",
-    "eth"
-  ]
+  "drop": []
 }

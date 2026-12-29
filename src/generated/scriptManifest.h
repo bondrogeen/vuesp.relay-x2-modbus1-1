@@ -45,15 +45,16 @@ static const ScriptLimits kScriptLimits = {
 };
 
 static const vuesp::bytecode::EventSpec kScriptEvents[] = {
-    {1, "btn", 2, "gpio,value", "button edge"},
-    {2, "btn_c", 3, "gpio,value,count", "button click"},
-    {3, "btn_l", 2, "gpio,value", "button long press"},
-    {4, "btn_r", 2, "gpio,value", "button hold repeat"},
-    {6, "time", 2, "hours,minutes", "uptime clock"},
-    {10, "udp", 3, "peer,type,size", "UDP packet"},
-    {20, "modbus_read", 3, "address,count,fc", "bank read / master poll update"},
-    {21, "modbus_write", 3, "address,count,fc", "bank write / master write ack"},
-    {22, "modbus_error", 2, "address,error", "master poll or write failure"},
+    {1, "btn", 2, "gpio,value", "button edge", false},
+    {2, "btn_c", 3, "gpio,value,count", "button click", false},
+    {3, "btn_l", 2, "gpio,value", "button long press", false},
+    {4, "btn_r", 2, "gpio,value", "button hold repeat", false},
+    {6, "time", 2, "hours,minutes", "uptime clock", false},
+    {10, "udp", 3, "peer,type,size", "UDP packet", false},
+    {30, "remote", 0, "", "remote event from peer", true},
+    {20, "modbus_read", 3, "address,count,fc", "bank read / master poll update", false},
+    {21, "modbus_write", 3, "address,count,fc", "bank write / master write ack", false},
+    {22, "modbus_error", 2, "address,error", "master poll or write failure", false},
 };
 
 static const vuesp::bytecode::FunctionSpec kScriptFunctions[] = {
@@ -61,7 +62,10 @@ static const vuesp::bytecode::FunctionSpec kScriptFunctions[] = {
     {7, "relay", 1, 2, vuesp::bytecode::VALUE_UINT, "read/write relay 1–2"},
     {1, "fade", 3, 3, vuesp::bytecode::VALUE_INT, "PWM fade"},
     {2, "udp", 2, 2, vuesp::bytecode::VALUE_INT, "send UDP data"},
-    {8, "udpData", 1, 1, vuesp::bytecode::VALUE_ANY, "read UDP payload"},
+    {3, "subscribe", 2, 3, vuesp::bytecode::VALUE_INT, "subscribe to peer event"},
+    {4, "unsubscribe", 1, 2, vuesp::bytecode::VALUE_INT, "unsubscribe from peer event"},
+    {5, "emit", 2, 2, vuesp::bytecode::VALUE_INT, "publish typed event"},
+    {8, "getData", 1, 1, vuesp::bytecode::VALUE_ANY, "read event payload"},
     {14, "ds", 1, 1, vuesp::bytecode::VALUE_FLOAT, "Dallas temperature"},
     {15, "dsCount", 0, 0, vuesp::bytecode::VALUE_UINT, "Dallas sensor count"},
     {9, "mbRead", 2, 3, vuesp::bytecode::VALUE_ANY, "read bank or system register"},

@@ -1,5 +1,5 @@
 import type { IDashboardItem, IDialog, IMenuItem, INotification, IPackage, ISuggestion } from 'vuesp-components/types';
-import type { IDallas, IDevice, IDiscovery, IEvent, IInfo, IBuffer, IMessage, IModbus, IModbusProfile, IModbusRaw, IPort, IProgress, ISerialPort, ISettings, TKey } from '@/generated/protocol';
+import type { IDallas, IDevice, IDiscovery, IEvent, IInfo, IBuffer, IMessage, IModbus, IModbusProfile, IModbusRaw, IPort, IProgress, ISettings, IVars, TKey } from '@/generated/protocol';
 import type { IScriptConstants } from 'vuesp-components/script/core';
 
 export type { TMessage } from '@/generated/protocol';
@@ -14,6 +14,8 @@ export interface IAppStore {
   menu: IMenuItem[];
   dashboard: IDashboardItem[];
   suggestions: ISuggestion[];
+  /** Module mask reported by the device in default.json. */
+  modules: string[];
   constants: IScriptConstants;
   theme: string;
   dialog: IDialog;
@@ -23,8 +25,10 @@ export interface IAppStore {
 }
 
 
+export type TConnectionState = 'idle' | 'connecting' | 'connected' | 'stale' | 'reconnecting' | 'disconnected';
+
 export interface IWebSocket {
-  socket: WebSocket | null;
+  connectionState: TConnectionState;
   pingClient: number;
   pingDevice: number;
   isInit: boolean;
@@ -57,13 +61,13 @@ export interface IStateMain {
   info: IInfo;
   ports: Record<string, IPort>;
   device: IDevice;
-  serialport: ISerialPort;
   buffer: IBuffer;
   event: IEvent;
   modbus: IModbus;
   modbusProfile: IModbusProfile;
   modbusRaw: IModbusRaw;
   vars: Record<string, IModbusVarView>;
+  scriptVars: IVars;
   bank: Record<number, number>;
   slots: Record<number, IMessage>;
 }

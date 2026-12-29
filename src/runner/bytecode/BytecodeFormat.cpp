@@ -22,7 +22,7 @@ uint32_t crc32Container(const uint8_t* data, uint16_t size) {
   uint32_t crc = 0xffffffffu;
   const uint8_t* zero = reinterpret_cast<const uint8_t*>("\0\0\0\0");
   for (uint16_t i = 0; i < size; i++) {
-    const uint8_t byte = (i >= 24 && i < 28) ? zero[i - 24] : data[i];
+    const uint8_t byte = (i >= 20 && i < 24) ? zero[i - 20] : data[i];
     crc ^= byte;
     for (uint8_t bit = 0; bit < 8; bit++) {
       crc = (crc & 1u) ? ((crc >> 1) ^ 0xedb88320u) : (crc >> 1);
@@ -49,7 +49,7 @@ bool parseContainer(const uint8_t* data, uint16_t size, ContainerView& out, Pars
     error = ParseError::SHORT;
     return false;
   }
-  if (data[0] != 'V' || data[1] != 'B' || data[2] != 'C' || data[3] != '1') {
+  if (data[0] != 'V' || data[1] != 'B' || data[2] != 'C' || data[3] != '3') {
     error = ParseError::MAGIC;
     return false;
   }
@@ -68,8 +68,7 @@ bool parseContainer(const uint8_t* data, uint16_t size, ContainerView& out, Pars
   header.handlerCount = readU16(data + 14);
   header.entryOffset = readU16(data + 16);
   header.stackMax = readU16(data + 18);
-  header.sourceHash = readU32(data + 20);
-  header.crc32 = readU32(data + 24);
+  header.crc32 = readU32(data + 20);
 
   if (header.headerSize != kHeaderSize) {
     error = ParseError::HEADER_SIZE;
@@ -133,7 +132,8 @@ bool parseContainer(const uint8_t* data, uint16_t size, ContainerView& out, Pars
   out.blocks = data + offset;
   offset = (uint16_t)blocksEnd;
 
-  const uint32_t handlersEnd = (uint32_t)offset + (uint32_t)header.handlerCount * 7u;
+  const uint32_t handlersEnd =
+      (uint32_t)offset + (uint32_t)header.handlerCount * kHandlerSize;
   if (handlersEnd != size) {
     error = handlersEnd > size ? ParseError::BOUNDS : ParseError::TRAILING;
     return false;
@@ -173,11 +173,12 @@ bool getBlock(const ContainerView& view, uint16_t index, BlockRef& out) {
 
 bool getHandler(const ContainerView& view, uint16_t index, HandlerRef& out) {
   if (index >= view.header.handlerCount || !view.handlers) return false;
-  const uint8_t* p = view.handlers + (uint32_t)index * 7u;
+  const uint8_t* p = view.handlers + (uint32_t)index * kHandlerSize;
   out.eventId = p[0];
   out.nameConst = readU16(p + 1);
   out.entry = readU16(p + 3);
   out.end = readU16(p + 5);
+  out.peerId = readU32(p + 7);
   return true;
 }
 
